@@ -85,8 +85,8 @@ def verify_metrics(actual, original, label):
 def recompute(bundle):
     bundle = Path(bundle).resolve(strict=True)
     specifications = read(bundle / 'reports/all_final_metrics.json')['rows']
-    if len(specifications) != 18 or len({item['id'] for item in specifications}) != 18:
-        raise ValueError('Exactly 18 distinct final variants required')
+    if len(specifications) not in (18,24,30) or len({item['id'] for item in specifications}) != len(specifications):
+        raise ValueError('Exactly18,24 or30 distinct final variants required')
     refs = bundle / 'evaluation_manifests'
     vqa = index_records(rows(refs / 'internal_selection_116.jsonl'), 116)
     validation = index_records(rows(refs / 'detection_validation.jsonl'), 64)
@@ -112,7 +112,7 @@ def recompute(bundle):
                             detection_test_F1_IoU50=metrics['heldout_detection_test']['primary_score'],
                             negative_query_accuracy=metrics['heldout_detection_test']['negative_query_accuracy'],
                             metrics=metrics))
-    return dict(status='all_18_variants_recomputed_and_matched', inference_rerun=False,
+    return dict(status=f'all_{len(specifications)}_variants_recomputed_and_matched', inference_rerun=False,
                 method='Raw responses scored against ground truth; saved per-record scores ignored',
                 official_benchmark_scores=False, rows=results)
 

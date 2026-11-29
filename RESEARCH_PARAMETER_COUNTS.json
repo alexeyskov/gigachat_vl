@@ -1,0 +1,532 @@
+{
+  "schema_version": 1,
+  "unit_B": 1000000000,
+  "active_definition": "All non-routed language parameters once (unique tied embedding/head included), plus native k FFNs per MoE layer; LoRA unmerged; no vision/MLP per-token cost.",
+  "active_R4_R5": "Theoretical range over 0..k selected OLD experts per layer; new FFNs have no LoRA. Not a measured routing average.",
+  "active_R1_R3": "Visual token or text query after first image: fixed-bank parameters all counted. Text-only requests receive exactly zero added output, skip T blocks, but the implementation still executes shared Down/Up.",
+  "source_verification": "Header geometry checked against materialized full-train census; additions against actual R1/R3 and R4/R5 trainability audits; projector shapes against pre-SFT census.",
+  "bases": [
+    {
+      "key": "smallthinker4",
+      "label": "SmallThinker",
+      "repo": "Tiiny/SmallThinker-4BA0.6B-Instruct",
+      "revision": "a24932bb880c85c04c794283202a9194b1b42709",
+      "hidden_size": 1536,
+      "moe_layers": 32,
+      "old_experts_per_layer": 32,
+      "top_k": 4,
+      "ffn_intermediate_size": 768,
+      "parameters_per_native_expert": 3538944,
+      "base_parameters": 4035085824,
+      "base_active_parameters": 864192000,
+      "base_active_without_embedding_or_head": 630818304,
+      "unique_embedding_and_head_parameters": 233373696,
+      "raw_safetensors_elements": 4268459520,
+      "excluded_or_aliased_elements": 233373696,
+      "routed_parameters": 3623878656,
+      "language_lora": 118226944,
+      "routed_lora": 113246208,
+      "ordinary_lora": 4980736,
+      "language_lora_active": 19136512,
+      "fixed_four_block_bank": 126124032,
+      "fixed_four_block_masks": 256,
+      "eight_new_ffn": 905969664,
+      "router_R4_net_increase": 393216,
+      "router_R5_lora": 806912,
+      "headers": [
+        {
+          "file": "model-00001-of-00002.safetensors",
+          "header_sha256": "50a200e7aeea0f82c14b308402ce49509648750fc2c0b4154931f3354c3e70d2"
+        },
+        {
+          "file": "model-00002-of-00002.safetensors",
+          "header_sha256": "5b76bacce3eaab1fcf7282232c3ae776be2130977cded0deb6cc98f490385071"
+        }
+      ],
+      "projector_siglip2": 4131840,
+      "projector_alignment_profiles": {
+        "siglip2": {
+          "QLoRA_methods_NF4_A0": {
+            "projector.0.weight": "89f4d5e0e9aed8a8c143aa6aeefd67be4a34919447de3bed6a8e97ca9aa9ec6e",
+            "projector.0.bias": "4d85217a7a858ab0b28c0990a1aabed326864ef7cbebd894627a07763b3da421",
+            "projector.2.weight": "332b701f067aff7fdf1771a2d4825c4f6fa93fc45af0c765f146ecb5114d09da",
+            "projector.2.bias": "fc9d2a13e54ad5d03c60b120691d1a6060f6a3d2758c1610e62394dd7d207bb5"
+          },
+          "R2_BF16_A0": {
+            "projector.0.weight": "142c24a560be5b395a959f224f03f6a0ec70bc6909ac4c392deefdcc4b2ce1fc",
+            "projector.0.bias": "aa64038cd006a10771acc09041263322e7ee44fffc5c894330eea8bfe0a9e6ae",
+            "projector.2.weight": "18a10bc6457f9e84b8be565aad851d655cd8c5c64b6f134223bbc6af897386eb",
+            "projector.2.bias": "99856e1f6899e9d53b72c0e16f548bd1a6921a84c8fe8b2fae7303a27fbd06f4"
+          },
+          "identical_weights": false
+        },
+        "qwen25": {
+          "QLoRA_methods_NF4_A0": {
+            "projector.0.weight": "84ccb3338f4559b40467d99a6b8c7ddfaa5d57fc8db3433e891b4bb0e7762120",
+            "projector.0.bias": "b02db964190e508ec69a03f7dd1f85a070f59e7c0267066288deb5f3f5843e00",
+            "projector.2.weight": "3df89afabfc617943496ad26213e59b03d7f253f4f047c0eec43f1b90f7c8714",
+            "projector.2.bias": "ca819db49b3520ef6fefd59bc0545131a99483a89e2dc658da0bcccb06f9f7d5"
+          },
+          "R2_BF16_A0": {
+            "projector.0.weight": "11fd72e1372cc8b2f53e0b522758cf137581d303f96543af9769506467a58c8f",
+            "projector.0.bias": "76eec35a25fa9b2f59e93d1edd80bd0f708edabe136ee4129e5ab11c82c19734",
+            "projector.2.weight": "3b3fefa9a3c926ac864524ede948ccecc3c92bff7099ff387d65aab7d6af3f4f",
+            "projector.2.bias": "e17aabb590529541663e87de51cdecdba13b89fbc9f65b89711b05981d2a4270"
+          },
+          "identical_weights": false
+        }
+      },
+      "projector_qwen25": 7867392
+    },
+    {
+      "key": "lfm25",
+      "label": "LFM2.5",
+      "repo": "LiquidAI/LFM2.5-8B-A1B",
+      "revision": "dd83f5cb02aa2938b66bba9a9998d38d0517c1f3",
+      "hidden_size": 2048,
+      "moe_layers": 22,
+      "old_experts_per_layer": 32,
+      "top_k": 4,
+      "ffn_intermediate_size": 1792,
+      "parameters_per_native_expert": 11010048,
+      "base_parameters": 8467856128,
+      "base_active_parameters": 1685666560,
+      "base_active_without_embedding_or_head": 1423522560,
+      "unique_embedding_and_head_parameters": 262144000,
+      "raw_safetensors_elements": 8467856832,
+      "excluded_or_aliased_elements": 704,
+      "routed_parameters": 7751073792,
+      "language_lora": 112394240,
+      "routed_lora": 106692608,
+      "ordinary_lora": 5701632,
+      "language_lora_active": 19038208,
+      "fixed_four_block_bank": 92477440,
+      "fixed_four_block_masks": 176,
+      "eight_new_ffn": 1937768448,
+      "router_R4_net_increase": 360448,
+      "router_R5_lora": 734976,
+      "headers": [
+        {
+          "file": "model.safetensors",
+          "header_sha256": "b3d0ca3dd507df540bb1a830a9451e853a93415edfd49ffa24230e9504c04508"
+        }
+      ],
+      "projector_siglip2": 6557696,
+      "projector_alignment_profiles": {
+        "siglip2": {
+          "QLoRA_methods_NF4_A0": {
+            "projector.0.weight": "6aba837ab4552a0d11b62ff325550b056dd5e7d9f41a2042e496cc416d2f10a2",
+            "projector.0.bias": "025bf940ece8af984bd0e2d625d3754471646da27b9dbef4dec073c2aa7834c1",
+            "projector.2.weight": "5f160d3e59f7402ad6e01125407ebdf38132e8fd65ec1237c5dc9350d05e1585",
+            "projector.2.bias": "85dab5eac3dba97a95891301f2fc35098fe4edd28893be2d2c6051efe8d20d48"
+          },
+          "R2_BF16_A0": {
+            "projector.0.weight": "2dbc6662b0297063b6d5aa694d49e54723b638382a426dd8082382186e26e40b",
+            "projector.0.bias": "ae9a717cda1ee75e25dd615026839cf8caa41789479bf7e0f7818f9b7b9967b7",
+            "projector.2.weight": "d105919406795eb9067af0f6042ba041271605361eb0fef465ce178fe913b35d",
+            "projector.2.bias": "f38580b52a30a7f8c30d7c44fd3cc9c1759cbe37d6cf9e49b33b261564eed2e2"
+          },
+          "identical_weights": false
+        },
+        "qwen25": {
+          "QLoRA_methods_NF4_A0": {
+            "projector.0.weight": "b1528d8123059e7f55d4cd84f66703bd5ff60e80d0163ea58dcaadc7d1f5fb23",
+            "projector.0.bias": "31e1aa8dc0f418703e82b5b16e7610a8be8393501f5306a7bcc13b6a88db35c0",
+            "projector.2.weight": "19ebf4fa84b2d334c400dceb9c4240946f38dd74c65d3381ae4c5d66a858d205",
+            "projector.2.bias": "29807194905810b020baae0de38a12209203c3fb30368b987099bf487d52ff4b"
+          },
+          "R2_BF16_A0": {
+            "projector.0.weight": "cc09fe78c3603c5eafbd6fd6108f06882482ab20953917e5c9385042bc870ac0",
+            "projector.0.bias": "b8cf204faddc791762216eeb9453356aed5432f1d25a0ac74e32be4ffe3961fa",
+            "projector.2.weight": "d3ee6ffab00c2d89c72248c7054522520dd394b2e98b9a6ffebbcc0fa6e3edc3",
+            "projector.2.bias": "9aa03e42355c2d5b6e068ced692947039229e0b11a8abf7a02d48ed4c8975c41"
+          },
+          "identical_weights": false
+        }
+      },
+      "projector_qwen25": 11538432
+    },
+    {
+      "key": "giga31",
+      "label": "GigaChat3.1",
+      "repo": "ai-sage/GigaChat3.1-10B-A1.8B-bf16",
+      "revision": "189fff27a1dee68473960c3d5bca53e0e07a3191",
+      "hidden_size": 1536,
+      "moe_layers": 25,
+      "old_experts_per_layer": 64,
+      "top_k": 4,
+      "ffn_intermediate_size": 1280,
+      "parameters_per_native_expert": 5898240,
+      "base_parameters": 10672534016,
+      "base_active_parameters": 1825174016,
+      "base_active_without_embedding_or_head": 1431171584,
+      "unique_embedding_and_head_parameters": 394002432,
+      "raw_safetensors_elements": 11479750784,
+      "excluded_or_aliased_elements": 807216768,
+      "routed_parameters": 9437184000,
+      "language_lora": 192571392,
+      "routed_lora": 176947200,
+      "ordinary_lora": 15624192,
+      "language_lora_active": 26683392,
+      "fixed_four_block_bank": 98534400,
+      "fixed_four_block_masks": 200,
+      "eight_new_ffn": 1179648000,
+      "router_R4_net_increase": 307200,
+      "router_R5_lora": 643200,
+      "headers": [
+        {
+          "file": "model-00000-of-00005.safetensors",
+          "header_sha256": "7844852f6ecb2bdac172d18bb7e597f4378f133ebeea31af41ad014b0fea23a0"
+        },
+        {
+          "file": "model-00001-of-00005.safetensors",
+          "header_sha256": "74c0dcae7eb14a7e032935b95e413c3106bec756dbc1306e20a634a892937e5d"
+        },
+        {
+          "file": "model-00002-of-00005.safetensors",
+          "header_sha256": "32000a7e00c1bed8cdf31dd62d417b75be0a63a4734b8a9b1719efde62864de0"
+        },
+        {
+          "file": "model-00003-of-00005.safetensors",
+          "header_sha256": "a44e7ef89cbb2f8fc087e241209c2d0c8ee2a650d3384c56fba0a79c3c4c6697"
+        },
+        {
+          "file": "model-00004-of-00005.safetensors",
+          "header_sha256": "33a4a992f33ad05267edc905162d497c86d9f0dc300fbc5a9870d2e0a2ad9a35"
+        },
+        {
+          "file": "model-00005-of-00005.safetensors",
+          "header_sha256": "caea148ec8606180c7d25f0fdab3bff90f16dce29c58ad46499cd234041ee2ec"
+        }
+      ],
+      "projector_siglip2": 4131840,
+      "projector_alignment_profiles": {
+        "siglip2": {
+          "QLoRA_methods_NF4_A0": {
+            "projector.0.weight": "cf83de57ab7ebc6aae1055f7b0bbbae0a9d8fdd4f8d9bc5a92125a51e6d210db",
+            "projector.0.bias": "4a8c46f6ca1033e9ec465bf674daec4339acc3229ee7cd52b94e296d957bfaa7",
+            "projector.2.weight": "c22effdc28a6b0abeb0d02a574feca16616c727b2d1ad40e285f8f6e9dd6c359",
+            "projector.2.bias": "b95441461bf5464c798ec2af0a123f66177958e618e235c9f69c2339fb4912d4"
+          },
+          "R2_BF16_A0": {
+            "projector.0.weight": "739b6e2f9ef243086a71f38c6d4fc203bd80d5bcd5ae7a48ed3e022111f9ce04",
+            "projector.0.bias": "1def4a73e33eee50aa4db886127e0d4c01ce5eecb2643d6bc37ea9aaeeba4add",
+            "projector.2.weight": "da25b160d0378020a43c747b98a6808b15de16aab0ea8aae690e76ab43aa814c",
+            "projector.2.bias": "21c20fee158c019e716827e6a90b5ee15e2848e32e4f78ace0887d9aaaaa66c4"
+          },
+          "identical_weights": false
+        },
+        "qwen25": {
+          "QLoRA_methods_NF4_A0": {
+            "projector.0.weight": "1235cd983c68b49fb6914d6a0d3b4f6a061e2d1a5a25b9246093c41b6bf51561",
+            "projector.0.bias": "e03566cf7b2fda8d97781319b02dd6466aabf645755222ab349079130f004985",
+            "projector.2.weight": "d1149c7227efe67b2a3cdb144742ea5fcbd6155a57e40311afe2879f2d13ccca",
+            "projector.2.bias": "2af428601361f6728eca1078d35ddfef7252877248d26ece460e1d742491ec4d"
+          },
+          "R2_BF16_A0": {
+            "projector.0.weight": "10f4472dd77df9f44bc79fb7a2893721fe32a4fbe03afe2c9fe30597c96b0a27",
+            "projector.0.bias": "b5ef363f04b6db8ea8f05feb308321518c241a6a306b8c0888d22d798e4b3bb1",
+            "projector.2.weight": "5d0227062acc3400bf5dc6c1445167ef0acc108a5e8c654f2355b73b87f13b4c",
+            "projector.2.bias": "6401cbfa117031fdb578bb747c2dd3e7d8aeb34033afaeaee2c41aeb3287c943"
+          },
+          "identical_weights": false
+        }
+      },
+      "projector_qwen25": 7867392
+    }
+  ],
+  "visions": {
+    "siglip2": {
+      "parameters": 428225600,
+      "feature_dim": 1152
+    },
+    "qwen25": {
+      "parameters": 676550144,
+      "feature_dim": 3584
+    }
+  },
+  "rows": [
+    {
+      "model_key": "smallthinker4",
+      "model": "SmallThinker",
+      "method": "R1",
+      "language_parameters": 4279436800,
+      "net_added_parameters": 244350976,
+      "trainable_SFT_parameters": 244350976,
+      "active_language_min": 1009452544,
+      "active_language_max": 1009452544,
+      "text_only_active_min": 908494336,
+      "text_only_active_max": 908494336,
+      "full_VLM_parameters": {
+        "siglip2": 4711794240,
+        "qwen25": 4963854336
+      }
+    },
+    {
+      "model_key": "smallthinker4",
+      "model": "SmallThinker",
+      "method": "R2",
+      "language_parameters": 4035085824,
+      "net_added_parameters": 0,
+      "trainable_SFT_parameters": 4035085824,
+      "active_language_min": 864192000,
+      "active_language_max": 864192000,
+      "text_only_active_min": 864192000,
+      "text_only_active_max": 864192000,
+      "full_VLM_parameters": {
+        "siglip2": 4467443264,
+        "qwen25": 4719503360
+      }
+    },
+    {
+      "model_key": "smallthinker4",
+      "model": "SmallThinker",
+      "method": "R3",
+      "language_parameters": 4279437056,
+      "net_added_parameters": 244351232,
+      "trainable_SFT_parameters": 244351232,
+      "active_language_min": 1009452800,
+      "active_language_max": 1009452800,
+      "text_only_active_min": 908494336,
+      "text_only_active_max": 908494336,
+      "full_VLM_parameters": {
+        "siglip2": 4711794496,
+        "qwen25": 4963854592
+      }
+    },
+    {
+      "model_key": "smallthinker4",
+      "model": "SmallThinker",
+      "method": "R4",
+      "language_parameters": 5059675648,
+      "net_added_parameters": 1024589824,
+      "trainable_SFT_parameters": 1026162688,
+      "active_language_min": 869565952,
+      "active_language_max": 883721728,
+      "text_only_active_min": 869565952,
+      "text_only_active_max": 883721728,
+      "full_VLM_parameters": {
+        "qwen25": 5744093184
+      }
+    },
+    {
+      "model_key": "smallthinker4",
+      "model": "SmallThinker",
+      "method": "R5",
+      "language_parameters": 5060089344,
+      "net_added_parameters": 1025003520,
+      "trainable_SFT_parameters": 1025003520,
+      "active_language_min": 869979648,
+      "active_language_max": 884135424,
+      "text_only_active_min": 869979648,
+      "text_only_active_max": 884135424,
+      "full_VLM_parameters": {
+        "qwen25": 5744506880
+      }
+    },
+    {
+      "model_key": "smallthinker4",
+      "model": "SmallThinker",
+      "method": "R6",
+      "language_parameters": 4153312768,
+      "net_added_parameters": 118226944,
+      "trainable_SFT_parameters": 118226944,
+      "active_language_min": 883328512,
+      "active_language_max": 883328512,
+      "text_only_active_min": 883328512,
+      "text_only_active_max": 883328512,
+      "full_VLM_parameters": {
+        "siglip2": 4585670208,
+        "qwen25": 4837730304
+      }
+    },
+    {
+      "model_key": "lfm25",
+      "model": "LFM2.5",
+      "method": "R1",
+      "language_parameters": 8672727808,
+      "net_added_parameters": 204871680,
+      "trainable_SFT_parameters": 204871680,
+      "active_language_min": 1797182208,
+      "active_language_max": 1797182208,
+      "text_only_active_min": 1727773440,
+      "text_only_active_max": 1727773440,
+      "full_VLM_parameters": {
+        "siglip2": 9107511104,
+        "qwen25": 9360816384
+      }
+    },
+    {
+      "model_key": "lfm25",
+      "model": "LFM2.5",
+      "method": "R2",
+      "language_parameters": 8467856128,
+      "net_added_parameters": 0,
+      "trainable_SFT_parameters": 8467856128,
+      "active_language_min": 1685666560,
+      "active_language_max": 1685666560,
+      "text_only_active_min": 1685666560,
+      "text_only_active_max": 1685666560,
+      "full_VLM_parameters": {
+        "siglip2": 8902639424,
+        "qwen25": 9155944704
+      }
+    },
+    {
+      "model_key": "lfm25",
+      "model": "LFM2.5",
+      "method": "R3",
+      "language_parameters": 8672727984,
+      "net_added_parameters": 204871856,
+      "trainable_SFT_parameters": 204871856,
+      "active_language_min": 1797182384,
+      "active_language_max": 1797182384,
+      "text_only_active_min": 1727773440,
+      "text_only_active_max": 1727773440,
+      "full_VLM_parameters": {
+        "siglip2": 9107511280,
+        "qwen25": 9360816560
+      }
+    },
+    {
+      "model_key": "lfm25",
+      "model": "LFM2.5",
+      "method": "R4",
+      "language_parameters": 10518379264,
+      "net_added_parameters": 2050523136,
+      "trainable_SFT_parameters": 2051964928,
+      "active_language_min": 1691728640,
+      "active_language_max": 1705065216,
+      "text_only_active_min": 1691728640,
+      "text_only_active_max": 1705065216,
+      "full_VLM_parameters": {
+        "qwen25": 11206467840
+      }
+    },
+    {
+      "model_key": "lfm25",
+      "model": "LFM2.5",
+      "method": "R5",
+      "language_parameters": 10518753792,
+      "net_added_parameters": 2050897664,
+      "trainable_SFT_parameters": 2050897664,
+      "active_language_min": 1692103168,
+      "active_language_max": 1705439744,
+      "text_only_active_min": 1692103168,
+      "text_only_active_max": 1705439744,
+      "full_VLM_parameters": {
+        "qwen25": 11206842368
+      }
+    },
+    {
+      "model_key": "lfm25",
+      "model": "LFM2.5",
+      "method": "R6",
+      "language_parameters": 8580250368,
+      "net_added_parameters": 112394240,
+      "trainable_SFT_parameters": 112394240,
+      "active_language_min": 1704704768,
+      "active_language_max": 1704704768,
+      "text_only_active_min": 1704704768,
+      "text_only_active_max": 1704704768,
+      "full_VLM_parameters": {
+        "siglip2": 9015033664,
+        "qwen25": 9268338944
+      }
+    },
+    {
+      "model_key": "giga31",
+      "model": "GigaChat3.1",
+      "method": "R1",
+      "language_parameters": 10963639808,
+      "net_added_parameters": 291105792,
+      "trainable_SFT_parameters": 291105792,
+      "active_language_min": 1950391808,
+      "active_language_max": 1950391808,
+      "text_only_active_min": 1871518208,
+      "text_only_active_max": 1871518208,
+      "full_VLM_parameters": {
+        "siglip2": 11395997248,
+        "qwen25": 11648057344
+      }
+    },
+    {
+      "model_key": "giga31",
+      "model": "GigaChat3.1",
+      "method": "R2",
+      "language_parameters": 10672534016,
+      "net_added_parameters": 0,
+      "trainable_SFT_parameters": 10672534016,
+      "active_language_min": 1825174016,
+      "active_language_max": 1825174016,
+      "text_only_active_min": 1825174016,
+      "text_only_active_max": 1825174016,
+      "full_VLM_parameters": {
+        "siglip2": 11104891456,
+        "qwen25": 11356951552
+      }
+    },
+    {
+      "model_key": "giga31",
+      "model": "GigaChat3.1",
+      "method": "R3",
+      "language_parameters": 10963640008,
+      "net_added_parameters": 291105992,
+      "trainable_SFT_parameters": 291105992,
+      "active_language_min": 1950392008,
+      "active_language_max": 1950392008,
+      "text_only_active_min": 1871518208,
+      "text_only_active_max": 1871518208,
+      "full_VLM_parameters": {
+        "siglip2": 11395997448,
+        "qwen25": 11648057544
+      }
+    },
+    {
+      "model_key": "giga31",
+      "model": "GigaChat3.1",
+      "method": "R4",
+      "language_parameters": 12045060608,
+      "net_added_parameters": 1372526592,
+      "trainable_SFT_parameters": 1374984192,
+      "active_language_min": 1841105408,
+      "active_language_max": 1852164608,
+      "text_only_active_min": 1841105408,
+      "text_only_active_max": 1852164608,
+      "full_VLM_parameters": {
+        "qwen25": 12729478144
+      }
+    },
+    {
+      "model_key": "giga31",
+      "model": "GigaChat3.1",
+      "method": "R5",
+      "language_parameters": 12045396608,
+      "net_added_parameters": 1372862592,
+      "trainable_SFT_parameters": 1372862592,
+      "active_language_min": 1841441408,
+      "active_language_max": 1852500608,
+      "text_only_active_min": 1841441408,
+      "text_only_active_max": 1852500608,
+      "full_VLM_parameters": {
+        "qwen25": 12729814144
+      }
+    },
+    {
+      "model_key": "giga31",
+      "model": "GigaChat3.1",
+      "method": "R6",
+      "language_parameters": 10865105408,
+      "net_added_parameters": 192571392,
+      "trainable_SFT_parameters": 192571392,
+      "active_language_min": 1851857408,
+      "active_language_max": 1851857408,
+      "text_only_active_min": 1851857408,
+      "text_only_active_max": 1851857408,
+      "full_VLM_parameters": {
+        "siglip2": 11297462848,
+        "qwen25": 11549522944
+      }
+    }
+  ]
+}

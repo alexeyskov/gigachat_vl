@@ -27,7 +27,7 @@ def metric(value):
     return f'{value:.2f}'
 
 
-def render(final,common,state,baseline):
+def render(final,common,state,baseline,r6=None,r6_state=None):
     if len(final['rows'])!=18 or len({row['id'] for row in final['rows']})!=18:
         raise ValueError('Canonical final table requires all18 unique configurations')
     now=time.strftime('%Y-%m-%d %H:%M:%S UTC',time.gmtime())
@@ -74,6 +74,18 @@ def render(final,common,state,baseline):
         lines += ['', '«—» означает, что оценка нового варианта ещё не получена; «*» — предварительное число до passed native proof. Эти пропуски не относятся к завершённым 18 вариантам первой таблицы.', '',
                   '[Текущий статус](RESEARCH_COMMON_POOL_STATUS.md) · [JSON](research_results/common_pool_v1/current_metrics.json) · [CSV](research_results/common_pool_v1/comparison.csv).','']
     else:lines += ['Новые результаты ещё не опубликованы.','']
+    if r6:
+        r6_state=r6_state or {}
+        lines += ['## R6: QLoRA без новых экспертов','',
+            f"Финально проверено **{r6.get('complete',0)}/6**. Состояние: `{r6_state.get('status','pending')}`.",
+            'Три LLM × SigLIP2/Qwen. Исходные эксперты, router weights и MLP-проектор frozen; обучаются только языковые LoRA. Общий протокол стадий и оценки совпадает с R4/R5; caption warmup здесь обучает LoRA.','',
+            '| Модель | Энкодер | Метод | VQA116 SFT1 | VQA116 SFT2 | VQA116 final | Detection test F1 |',
+            '| --- | --- | --- | ---: | ---: | ---: | ---: |']
+        for row in r6['rows']:
+            values=[metric(row.get('VQA116_'+p))+('*' if row.get('VQA116_'+p) is not None and not row['native_proof_'+p] else '') for p in ('SFT1','SFT2','DET')]
+            values.append(metric(row.get('detection_test_F1_IoU50'))+('*' if row.get('detection_test_F1_IoU50') is not None and not row['native_proof_DET'] else ''))
+            lines.append(f"| {NAMES[row['model']]} | {VISIONS[row['vision']]} | R6 | "+' | '.join(values)+' |')
+        lines += ['', '«—» — оценка ещё не получена; «*» — до независимого proof. [Статус R6](RESEARCH_R6_STATUS.md) · [JSON](research_results/qlora_baseline_v1/current_metrics.json).','']
     lines += ['## Историческая диагностика на 512 вопросах','',
         'Прежняя первая таблица относилась к отдельному screening-протоколу image/shuffle/blank/text-only. В нём полностью подтверждена только одна строка; остальные ветви были заменены последующими экспериментами. Её пропуски не означали, что текущие 18 моделей не оценены.', '',
         '[Архив прежнего RESEARCH_RESULTS.md](RESEARCH_RESULTS_LEGACY_512.md). Числа VQA116 не подставляются в столбцы старой 512-вопросной диагностики. Условия, модели и метрики разных серий сохраняются отдельно.','']
@@ -83,13 +95,16 @@ def render(final,common,state,baseline):
 def main():
     from scripts.report_research_detection_mix_v1 import main as refresh_final
     from scripts.report_research_common_pool_v1 import main as refresh_common
-    refresh_final();refresh_common()
+    from scripts.report_research_qlora_baseline_v1 import main as refresh_r6
+    refresh_final();refresh_common();refresh_r6()
     final=read(ROOT/'research_results/detection_mix_v1/current_metrics.json')
     if not final:return
     common=read(ROOT/'research_results/common_pool_v1/current_metrics.json')
     state=read(ROOT/'runs/research/common_pool_v1/queue_state.json',{})
     baseline=read(ROOT/'research_results/qwen25_native_int4_internal116_v1/summary.json')
-    value=render(final,common,state,baseline)
+    r6=read(ROOT/'research_results/qlora_baseline_v1/current_metrics.json')
+    r6_state=read(ROOT/'runs/research/qlora_baseline_v1/queue_state.json',{})
+    value=render(final,common,state,baseline,r6,r6_state)
     target=ROOT/'RESEARCH_RESULTS.md';archive=ROOT/'RESEARCH_RESULTS_LEGACY_512.md'
     if target.exists() and not archive.exists() and target.read_text().startswith('# Результаты серии18'):
         with archive.open('xb') as handle:handle.write(target.read_bytes())

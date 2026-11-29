@@ -66,7 +66,7 @@ while args and args[0].startswith('-'):
 host = args.pop(0)
 assert host in ('root@fixture.invalid', 'fixture.invalid'), host
 if args[0] == 'rsync':
-    mapped = [arg.replace('/workspace/gigachat_vl/exports/paper_v1', os.environ['SHIM_ROOT']) for arg in args[1:]]
+    mapped = [arg.replace('/workspace/gigachat_vl/exports/paper_v2', os.environ['SHIM_ROOT']) for arg in args[1:]]
     if os.environ.get('SHIM_FAIL_ALWAYS'):
         raise SystemExit(int(os.environ['SHIM_FAIL_ALWAYS']))
     marker = os.environ.get('SHIM_CUT_STREAM_ONCE')
@@ -89,12 +89,12 @@ if args[0] == 'rsync':
         raise SystemExit(255)
     os.execv(os.environ['SHIM_RSYNC'], ['rsync'] + mapped)
 command = args[0]
-if command.startswith('/venv/main/bin/python -u /workspace/gigachat_vl/scripts/prepare_paper_export_v1.py --profile '):
+if command.startswith('/venv/main/bin/python -u /workspace/gigachat_vl/scripts/prepare_paper_export_v2.py --profile '):
     profile = command.split()[-1]
     assert (Path(os.environ['SHIM_ROOT']) / profile / 'manifest.json').exists()
     print('export_already_ready: ' + profile)
 elif command.startswith('test -s '):
-    target = command[len('test -s '):].replace('/workspace/gigachat_vl/exports/paper_v1', os.environ['SHIM_ROOT'])
+    target = command[len('test -s '):].replace('/workspace/gigachat_vl/exports/paper_v2', os.environ['SHIM_ROOT'])
     raise SystemExit(0 if Path(target).is_file() else 1)
 elif command.startswith('du -sh '):
     print('fixture size')
@@ -142,7 +142,7 @@ def test_default_all_final_and_repeat_preserves_local_files(remote):
     assert (destination / 'keep-local.txt').read_text() == 'keep'
     assert (destination / 'weights/state.pt').read_bytes() == (root / 'all-final/weights/state.pt').read_bytes()
     calls = [json.loads(line) for line in Path(env['SHIM_LOG']).read_text().splitlines()]
-    assert sum(any('prepare_paper_export_v1.py' in arg for arg in call) for call in calls) == 2
+    assert sum(any('prepare_paper_export_v2.py' in arg for arg in call) for call in calls) == 2
 
 
 def test_metrics_profile_has_no_weights(remote):
@@ -166,6 +166,19 @@ def test_completed_files_are_skipped_without_replacement(remote):
     assert 'Number of regular files transferred: 0' in result.stdout
     assert statistic_bytes(result.stdout, 'Literal data') == 0
     assert before == [(p.stat().st_ino, p.stat().st_mtime_ns, p.read_bytes()) for p in paths]
+
+
+def test_new_campaign_only_adds_new_payload_without_redownloading_old_files(remote):
+    root,destination,_=remote
+    invoke(remote)
+    existing=destination/'weights/state.pt'
+    previous=(existing.stat().st_ino,existing.stat().st_mtime_ns)
+    new=root/'all-final/runs/new_campaign/model.pt';new.parent.mkdir(parents=True)
+    new.write_bytes(os.urandom(1024*1024))
+    result=invoke(remote)
+    assert (destination/'runs/new_campaign/model.pt').read_bytes()==new.read_bytes()
+    assert previous==(existing.stat().st_ino,existing.stat().st_mtime_ns)
+    assert statistic_bytes(result.stdout,'Literal data')<1.1*1024*1024
 
 
 def test_existing_partial_file_reuses_received_bytes(remote):
@@ -217,7 +230,7 @@ def test_dry_run_does_not_prepare_or_transfer(remote):
     _, destination, env = remote
     assert not list(destination.iterdir())
     calls = Path(env['SHIM_LOG']).read_text()
-    assert 'prepare_paper_export_v1.py' not in calls
+    assert 'prepare_paper_export_v2.py' not in calls
 
 
 def test_conflicting_profiles_rejected_before_ssh(remote):

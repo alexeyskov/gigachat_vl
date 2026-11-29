@@ -43,9 +43,11 @@ def test_new_pending_result_is_not_filled_from_completed_old_variants():
 def test_main_archives_the_exact_old_report_and_keeps_it_on_refresh(tmp_path,monkeypatch):
     from scripts import report_research_detection_mix_v1 as detector
     from scripts import report_research_common_pool_v1 as common
+    from scripts import report_research_qlora_baseline_v1 as r6
     monkeypatch.setattr(report,'ROOT',tmp_path)
     monkeypatch.setattr(detector,'main',lambda:None)
     monkeypatch.setattr(common,'main',lambda:None)
+    monkeypatch.setattr(r6,'main',lambda:None)
     directory=tmp_path/'research_results/detection_mix_v1';directory.mkdir(parents=True)
     (directory/'current_metrics.json').write_text(json.dumps(final_rows()))
     old='# Результаты серии18\n\n512 legacy answers\n'.encode()

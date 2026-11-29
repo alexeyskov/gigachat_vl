@@ -1,0 +1,312 @@
+{
+  "name": "public_full_three_v1",
+  "models": 30,
+  "evaluations": 90,
+  "predictions": 97950,
+  "datasets": [
+    {
+      "name": "RealWorldQA",
+      "records": 765
+    },
+    {
+      "name": "MMStar",
+      "records": 1500
+    },
+    {
+      "name": "OCRBench",
+      "records": 1000
+    }
+  ],
+  "generation": {
+    "do_sample": false,
+    "max_new_tokens": 64,
+    "max_context": 4096,
+    "maximum_batch": 8,
+    "grouping": "exact unpadded prefill length; no changes to frozen models"
+  },
+  "source_sha256": {
+    "scripts/run_public_benchmark_model_v1.py": "dc7766fbe5279baeedc89d8c68ddf327b5ed6e79c375b736c06317f827af68e5",
+    "src/eval/research_final_benchmark_v1.py": "218c22138a85b76820f3e17c67394173433da85b443595602220caacbd3a6184",
+    "src/eval/research_benchmark_model_v1.py": "7374e5fa6f123fe8a5a72e326f95ca7758eaf20b7e060bb8169e25e679701773",
+    "src/eval/vlm_benchmark_runtime_v1.py": "c1d39885f1b36f5ed05bf198d146d4ee8bb7dc16c714ebfe453dc615d50396fc"
+  },
+  "checkpoint_policy": "Read existing proof-bound final best; never train or create new weights",
+  "jobs": [
+    {
+      "id": "smallthinker4__siglip2__R6",
+      "model": "smallthinker4",
+      "vision": "siglip2",
+      "method": "R6",
+      "run": "runs/research/qlora_baseline_v1/smallthinker4__siglip2__R6__qlora_v1/DET",
+      "checkpoint_sha256": "3f098a062882f464d514ee43ab3930149e583de3cc6a367d8f602328fedd6985",
+      "output": "/workspace/gigachat_vl/research_results/public_benchmarks_v1/models/smallthinker4__siglip2__R6"
+    },
+    {
+      "id": "smallthinker4__siglip2__R1",
+      "model": "smallthinker4",
+      "vision": "siglip2",
+      "method": "R1",
+      "run": "runs/research/detection_mix_v1/smallthinker4__siglip2__R1__detection_mix_v1",
+      "checkpoint_sha256": "f059f0ae4c7e96b965a69cb1d9d77cb351fb72d1e511bdbb1200dd789aa4d5c5",
+      "output": "/workspace/gigachat_vl/research_results/public_benchmarks_v1/models/smallthinker4__siglip2__R1"
+    },
+    {
+      "id": "smallthinker4__qwen25__R4",
+      "model": "smallthinker4",
+      "vision": "qwen25",
+      "method": "R4",
+      "run": "runs/research/common_pool_v1/smallthinker4__qwen25__R4__common8_v1/DET",
+      "checkpoint_sha256": "0fcd66060367fd4e022e121bc6ffd363f389859c0fa42f947066875021a1c5a4",
+      "output": "/workspace/gigachat_vl/research_results/public_benchmarks_v1/models/smallthinker4__qwen25__R4"
+    },
+    {
+      "id": "smallthinker4__siglip2__R2",
+      "model": "smallthinker4",
+      "vision": "siglip2",
+      "method": "R2",
+      "run": "runs/research/detection_mix_v1/smallthinker4__siglip2__R2__detection_mix_v1",
+      "checkpoint_sha256": "e5fb96669c833236965dbbce9126caa156f81b7dba65d6a34a82560533d0348a",
+      "output": "/workspace/gigachat_vl/research_results/public_benchmarks_v1/models/smallthinker4__siglip2__R2"
+    },
+    {
+      "id": "smallthinker4__siglip2__R3",
+      "model": "smallthinker4",
+      "vision": "siglip2",
+      "method": "R3",
+      "run": "runs/research/detection_mix_v1/smallthinker4__siglip2__R3__detection_mix_v1",
+      "checkpoint_sha256": "b525374f228950c42c6cb2d852d79fa8c146d10c85acc69481726f89ff849b24",
+      "output": "/workspace/gigachat_vl/research_results/public_benchmarks_v1/models/smallthinker4__siglip2__R3"
+    },
+    {
+      "id": "smallthinker4__qwen25__R6",
+      "model": "smallthinker4",
+      "vision": "qwen25",
+      "method": "R6",
+      "run": "runs/research/qlora_baseline_v1/smallthinker4__qwen25__R6__qlora_v1/DET",
+      "checkpoint_sha256": "38adcd5906f91a4417c31e7b5d68e01de5a74db103f4b7ab1836ca3a0243d206",
+      "output": "/workspace/gigachat_vl/research_results/public_benchmarks_v1/models/smallthinker4__qwen25__R6"
+    },
+    {
+      "id": "smallthinker4__qwen25__R5",
+      "model": "smallthinker4",
+      "vision": "qwen25",
+      "method": "R5",
+      "run": "runs/research/common_pool_v1/smallthinker4__qwen25__R5__common8_v1/DET",
+      "checkpoint_sha256": "db4613ba4aca81dd5beda4bc098651b3eea1552c803da331153e42fa228bd478",
+      "output": "/workspace/gigachat_vl/research_results/public_benchmarks_v1/models/smallthinker4__qwen25__R5"
+    },
+    {
+      "id": "smallthinker4__qwen25__R1",
+      "model": "smallthinker4",
+      "vision": "qwen25",
+      "method": "R1",
+      "run": "runs/research/detection_mix_v1/smallthinker4__qwen25__R1__detection_mix_v1",
+      "checkpoint_sha256": "e2a8a6ff3615c5c0fbd440b0409ea4562d8cbb519d8f5e88c9a45bd7a2d1482a",
+      "output": "/workspace/gigachat_vl/research_results/public_benchmarks_v1/models/smallthinker4__qwen25__R1"
+    },
+    {
+      "id": "smallthinker4__qwen25__R2",
+      "model": "smallthinker4",
+      "vision": "qwen25",
+      "method": "R2",
+      "run": "runs/research/detection_mix_v1/smallthinker4__qwen25__R2__detection_mix_v1",
+      "checkpoint_sha256": "524062a3e506e5f773be02af4a1c7fce88607bd31418df32ea0bcb86b056f2da",
+      "output": "/workspace/gigachat_vl/research_results/public_benchmarks_v1/models/smallthinker4__qwen25__R2"
+    },
+    {
+      "id": "smallthinker4__qwen25__R3",
+      "model": "smallthinker4",
+      "vision": "qwen25",
+      "method": "R3",
+      "run": "runs/research/detection_mix_v1/smallthinker4__qwen25__R3__detection_mix_v1",
+      "checkpoint_sha256": "663c00910707e5bc59642b3e5ab7611fdf05bb2c75ae21c5993a0d38711820ff",
+      "output": "/workspace/gigachat_vl/research_results/public_benchmarks_v1/models/smallthinker4__qwen25__R3"
+    },
+    {
+      "id": "lfm25__siglip2__R6",
+      "model": "lfm25",
+      "vision": "siglip2",
+      "method": "R6",
+      "run": "runs/research/qlora_baseline_v1/lfm25__siglip2__R6__qlora_v1/DET",
+      "checkpoint_sha256": "c4d6875754965732c4cea36db983602c4ab88e2c27fc12c0d9509791d9ad1195",
+      "output": "/workspace/gigachat_vl/research_results/public_benchmarks_v1/models/lfm25__siglip2__R6"
+    },
+    {
+      "id": "lfm25__siglip2__R1",
+      "model": "lfm25",
+      "vision": "siglip2",
+      "method": "R1",
+      "run": "runs/research/detection_mix_v1/lfm25__siglip2__R1__detection_mix_v1",
+      "checkpoint_sha256": "05c938f35f7db6fca77169a5c569c8e2211ab7ad2b684e65cd0eae666e1e6708",
+      "output": "/workspace/gigachat_vl/research_results/public_benchmarks_v1/models/lfm25__siglip2__R1"
+    },
+    {
+      "id": "lfm25__qwen25__R4",
+      "model": "lfm25",
+      "vision": "qwen25",
+      "method": "R4",
+      "run": "runs/research/common_pool_v1/lfm25__qwen25__R4__common8_v1/DET",
+      "checkpoint_sha256": "13c8a05df2fb5f2d4958300d75e09de492a451741244882ddd736e751d1d126b",
+      "output": "/workspace/gigachat_vl/research_results/public_benchmarks_v1/models/lfm25__qwen25__R4"
+    },
+    {
+      "id": "lfm25__siglip2__R2",
+      "model": "lfm25",
+      "vision": "siglip2",
+      "method": "R2",
+      "run": "runs/research/detection_mix_v1/lfm25__siglip2__R2__detection_mix_v1",
+      "checkpoint_sha256": "a8495b83bb57481945f1bc03eb116615723c7cc945154ea6d206f4d7b80e1716",
+      "output": "/workspace/gigachat_vl/research_results/public_benchmarks_v1/models/lfm25__siglip2__R2"
+    },
+    {
+      "id": "lfm25__siglip2__R3",
+      "model": "lfm25",
+      "vision": "siglip2",
+      "method": "R3",
+      "run": "runs/research/detection_mix_v1/lfm25__siglip2__R3__detection_mix_v1",
+      "checkpoint_sha256": "d7b936c60c2b5e53e4ce389b35dbbf974d5c4954279e57f8b7d8edb21992dabd",
+      "output": "/workspace/gigachat_vl/research_results/public_benchmarks_v1/models/lfm25__siglip2__R3"
+    },
+    {
+      "id": "lfm25__qwen25__R6",
+      "model": "lfm25",
+      "vision": "qwen25",
+      "method": "R6",
+      "run": "runs/research/qlora_baseline_v1/lfm25__qwen25__R6__qlora_v1/DET",
+      "checkpoint_sha256": "0812a183173ea0e93f181676c7c7bbe83d67139dadaa0d5a3820810bcde5bb74",
+      "output": "/workspace/gigachat_vl/research_results/public_benchmarks_v1/models/lfm25__qwen25__R6"
+    },
+    {
+      "id": "lfm25__qwen25__R5",
+      "model": "lfm25",
+      "vision": "qwen25",
+      "method": "R5",
+      "run": "runs/research/common_pool_v1/lfm25__qwen25__R5__common8_v1/DET",
+      "checkpoint_sha256": "21fca10f9c6e3dc9199f55d4d08c1fbf725c274722938a50d69cedf1991b3561",
+      "output": "/workspace/gigachat_vl/research_results/public_benchmarks_v1/models/lfm25__qwen25__R5"
+    },
+    {
+      "id": "lfm25__qwen25__R1",
+      "model": "lfm25",
+      "vision": "qwen25",
+      "method": "R1",
+      "run": "runs/research/detection_mix_v1/lfm25__qwen25__R1__detection_mix_v1",
+      "checkpoint_sha256": "e40b78e4ea5b63a37a7e20b17a2793a7bb50bab29555ad0f66178fe2147a032c",
+      "output": "/workspace/gigachat_vl/research_results/public_benchmarks_v1/models/lfm25__qwen25__R1"
+    },
+    {
+      "id": "lfm25__qwen25__R2",
+      "model": "lfm25",
+      "vision": "qwen25",
+      "method": "R2",
+      "run": "runs/research/detection_mix_v1/lfm25__qwen25__R2__detection_mix_v1",
+      "checkpoint_sha256": "bbcfb2b2975f5c4ff4f4208507c6f108effa087d00a12f7530f656ba56edbb96",
+      "output": "/workspace/gigachat_vl/research_results/public_benchmarks_v1/models/lfm25__qwen25__R2"
+    },
+    {
+      "id": "lfm25__qwen25__R3",
+      "model": "lfm25",
+      "vision": "qwen25",
+      "method": "R3",
+      "run": "runs/research/detection_mix_v1/lfm25__qwen25__R3__detection_mix_v1",
+      "checkpoint_sha256": "e3bfaed4085726344d8eca30e987d3dd5bef964fd182ae58fa3888c77b526b09",
+      "output": "/workspace/gigachat_vl/research_results/public_benchmarks_v1/models/lfm25__qwen25__R3"
+    },
+    {
+      "id": "giga31__siglip2__R6",
+      "model": "giga31",
+      "vision": "siglip2",
+      "method": "R6",
+      "run": "runs/research/qlora_baseline_v1/giga31__siglip2__R6__qlora_v1/DET",
+      "checkpoint_sha256": "ae321ad404d6e7c0c514ea29a555c11e5ca8daf076f663eaf9dda24411c7f2eb",
+      "output": "/workspace/gigachat_vl/research_results/public_benchmarks_v1/models/giga31__siglip2__R6"
+    },
+    {
+      "id": "giga31__siglip2__R1",
+      "model": "giga31",
+      "vision": "siglip2",
+      "method": "R1",
+      "run": "runs/research/detection_mix_v1/giga31__siglip2__R1__detection_mix_v1",
+      "checkpoint_sha256": "9c8e9c631951912131e009d755ee319dea351f0ba9c260a24d70d94132dc5a51",
+      "output": "/workspace/gigachat_vl/research_results/public_benchmarks_v1/models/giga31__siglip2__R1"
+    },
+    {
+      "id": "giga31__qwen25__R4",
+      "model": "giga31",
+      "vision": "qwen25",
+      "method": "R4",
+      "run": "runs/research/common_pool_v1/giga31__qwen25__R4__common8_v1/DET",
+      "checkpoint_sha256": "c8b51765adcdaa2c5837b2c3cf3fcb436ad5de3e95b275eb09759171149e817d",
+      "output": "/workspace/gigachat_vl/research_results/public_benchmarks_v1/models/giga31__qwen25__R4"
+    },
+    {
+      "id": "giga31__siglip2__R2",
+      "model": "giga31",
+      "vision": "siglip2",
+      "method": "R2",
+      "run": "runs/research/detection_mix_v1/giga31__siglip2__R2__detection_mix_v1",
+      "checkpoint_sha256": "73e08a054783846fabe12ec5510926cbfc3eae02a4444f837a34581940bfe7f5",
+      "output": "/workspace/gigachat_vl/research_results/public_benchmarks_v1/models/giga31__siglip2__R2"
+    },
+    {
+      "id": "giga31__siglip2__R3",
+      "model": "giga31",
+      "vision": "siglip2",
+      "method": "R3",
+      "run": "runs/research/detection_mix_v1/giga31__siglip2__R3__detection_mix_v1",
+      "checkpoint_sha256": "d1e30d7a54b37a69b64d3adc023d303ea862abcf48b76bef28ee0f17cfa270db",
+      "output": "/workspace/gigachat_vl/research_results/public_benchmarks_v1/models/giga31__siglip2__R3"
+    },
+    {
+      "id": "giga31__qwen25__R6",
+      "model": "giga31",
+      "vision": "qwen25",
+      "method": "R6",
+      "run": "runs/research/qlora_baseline_v1/giga31__qwen25__R6__qlora_v1/DET",
+      "checkpoint_sha256": "366cfc50d1dd9578d4b06f3cc911e1dfba222b783fcbd06b63be0b5ed5ca554d",
+      "output": "/workspace/gigachat_vl/research_results/public_benchmarks_v1/models/giga31__qwen25__R6"
+    },
+    {
+      "id": "giga31__qwen25__R5",
+      "model": "giga31",
+      "vision": "qwen25",
+      "method": "R5",
+      "run": "runs/research/common_pool_v1/giga31__qwen25__R5__common8_v1/DET",
+      "checkpoint_sha256": "883116c03d3721ec97682e8cfcdd989730db261e0c9da504ee2ab5deaa463f17",
+      "output": "/workspace/gigachat_vl/research_results/public_benchmarks_v1/models/giga31__qwen25__R5"
+    },
+    {
+      "id": "giga31__qwen25__R1",
+      "model": "giga31",
+      "vision": "qwen25",
+      "method": "R1",
+      "run": "runs/research/detection_mix_v1/giga31__qwen25__R1__detection_mix_v1",
+      "checkpoint_sha256": "865cdef1e47ebf376793717da02ab02bdb9c4f750e72f8d1aa200baaa0365caf",
+      "output": "/workspace/gigachat_vl/research_results/public_benchmarks_v1/models/giga31__qwen25__R1"
+    },
+    {
+      "id": "giga31__qwen25__R2",
+      "model": "giga31",
+      "vision": "qwen25",
+      "method": "R2",
+      "run": "runs/research/detection_mix_v1/giga31__qwen25__R2__detection_mix_v1",
+      "checkpoint_sha256": "64bee41a9d3d5bc2b8b6cd25afb89afc7582803864c544d7e66ec7606178e2b5",
+      "output": "/workspace/gigachat_vl/research_results/public_benchmarks_v1/models/giga31__qwen25__R2"
+    },
+    {
+      "id": "giga31__qwen25__R3",
+      "model": "giga31",
+      "vision": "qwen25",
+      "method": "R3",
+      "run": "runs/research/detection_mix_v1/giga31__qwen25__R3__detection_mix_v1",
+      "checkpoint_sha256": "81e074a6f3d0552f92d3084453443c6474d5a82766cd4bd63b5d651a7c5580ec",
+      "output": "/workspace/gigachat_vl/research_results/public_benchmarks_v1/models/giga31__qwen25__R3"
+    }
+  ],
+  "scheduling": {
+    "maximum_concurrent_QLoRA_workers": 2,
+    "R2_GPU_exclusive": true,
+    "secondary_GPU_free_GiB_required": 36,
+    "host_headroom_GiB_required": 32
+  }
+}

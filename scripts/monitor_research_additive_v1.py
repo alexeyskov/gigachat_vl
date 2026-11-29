@@ -38,7 +38,17 @@ def collect_jobs(plan):
             reload_progress=read(run/'reload_progress.json')))
     return jobs
 
-def active_phase(queue,legacy,detection=None,common=None):
+def active_phase(queue,legacy,detection=None,common=None,r6=None):
+    if r6:
+        name=r6.get('active_job');row=r6.get('jobs',{}).get(name,{})
+        if r6.get('status')=='completed':return dict(phase='R6_completed',job=None,progress=None)
+        root=ROOT/'runs/research/qlora_baseline_v1'
+        if name:
+            arm,phase=name.rsplit('__',1);root=root/arm/phase
+        progress=read(root/'test_progress.json') or read(root/'evaluation_progress.json')
+        metrics=last(root/'metrics.jsonl')
+        if metrics and row.get('status')=='train' and metrics.get('event')=='train':progress=metrics
+        return dict(phase='R6',job=name,worker=row.get('status'),progress=progress,status=r6.get('status'))
     if common:
         name=common.get('active_job')
         row=common.get('jobs',{}).get(name,{})
@@ -81,14 +91,16 @@ def run():
         jobs=collect_jobs(plan)
         gpu=subprocess.run(['nvidia-smi','--query-gpu=utilization.gpu,memory.used,memory.total','--format=csv,noheader'],capture_output=True,text=True,timeout=10)
         services=subprocess.run(['supervisorctl','status'],capture_output=True,text=True,timeout=10)
-        filtered=[line for line in services.stdout.splitlines() if line.startswith(('research-additive-','research-fixed-','research-capacity-','research-detection-','research-control-tail-memory-','research-common-pool-'))]
+        filtered=[line for line in services.stdout.splitlines() if line.startswith(('research-additive-','research-fixed-','research-capacity-','research-detection-','research-control-tail-memory-','research-common-pool-','research-qlora-baseline-'))]
         legacy=read(ROOT/'runs/research/budget18_queue_state_v1.json',{})
         oldjob=legacy.get('active_job');oldprogress=last(ROOT/'runs/research'/str(oldjob)/'metrics.jsonl') if oldjob else None
         detection_plan=read(ROOT/'configs/research/detection_mix_plan_v1.json')
         detection=read(ROOT/'runs/research/detection_mix_v1/queue_state.json',{})
         common=read(ROOT/'runs/research/common_pool_v1/queue_state.json',{})
         common_report=read(ROOT/'research_results/common_pool_v1/status.json',{})
-        active=active_phase(queue,legacy,detection,common)
+        r6=read(ROOT/'runs/research/qlora_baseline_v1/queue_state.json',{})
+        r6_report=read(ROOT/'research_results/qlora_baseline_v1/status.json',{})
+        active=active_phase(queue,legacy,detection,common,r6)
         detection_report=read(ROOT/'research_results/detection_mix_v1/current_metrics.json',{})
         controls=[dict(run=c['id'],completed=bool(read(Path(c['run'])/'completed.json'))) for c in plan.get('controls',[])]
         trained=sum(j['stage']=='SFT' and bool(j['completed']) for j in jobs)
@@ -106,13 +118,20 @@ def run():
             queue=queue,jobs=jobs,gpu=gpu.stdout.strip(),services=filtered,
             legacy_current_job=oldjob,legacy_progress=oldprogress,
             detection_mix=dict(queue=detection,report=detection_report,scheduled=bool(detection_plan)),
-            common_pool=dict(queue=common,report=common_report))
+            common_pool=dict(queue=common,report=common_report),qlora_baseline=dict(queue=r6,report=r6_report))
         _atomic_json(OUT/'live_status.json',value)
         lines=['# Новая серия: дополнительные визуальные блоки','',value['updated_UTC'],'',
             f'Этапов SFT обучено: {trained}/{total}; независимо восстановлено и проверено: {replayed}/{total}.',
             'Плюс 6 native full-finetune контролей. Старые common-pool результаты учитываются отдельно.','',
             'GPU: '+gpu.stdout.strip(),'', '```',*filtered,'```','']
-        if common:
+        if r6:
+            progress=active.get('progress') or {}
+            lines[0:0]=['# R6: QLoRA без новых экспертов','',
+                f"Состояние: {r6.get('status')}; завершено {r6_report.get('final_configurations_completed',0)}/6 вариантов, {r6_report.get('phase_jobs_completed',0)}/24 этапов.",
+                f"Активный запуск: `{active.get('job')}`; worker {active.get('worker','—')}; шаг {progress.get('step','—')}/{progress.get('total_steps','—')}.",
+                'SigLIP2 / Qwen. Исходные MoE-эксперты и router frozen; обучаются языковые LoRA. Статус: `RESEARCH_R6_STATUS.md`.','',
+                '## Предыдущие завершённые серии','']
+        elif common:
             progress=active.get('progress') or {}
             lines[0:0]=['# R4/R5: расширение общего top-k пула', '',
                 f"Состояние: {common.get('status')}; завершено {common_report.get('final_configurations_completed',0)}/6 вариантов, {common_report.get('phase_jobs_completed',0)}/24 этапов.",
@@ -156,7 +175,8 @@ def run():
                     ce=job['multimodal_ce'] or {}
                     lines.append(f"| {job['run']} | {proof['score']:.4f} | {ce.get('ce','—')} |")
         lines += ['', 'Подробности: `research_results/additive_visual_v1/live_status.json`; протокол: `RESEARCH_PIPELINE.md`.',
-                  ('В новой серии R4/R5 активен общий router. Предыдущая серия R1/R3 использовала фиксированные блоки.' if common else
+                  ('В R6 исходная MoE и router заморожены; обучаются только языковые QLoRA-адаптеры.' if r6 else
+                   'В новой серии R4/R5 активен общий router. Предыдущая серия R1/R3 использовала фиксированные блоки.' if common else
                    'Активны только фиксированные блоки, с масками и без. Отдельный роутер исключён.')+
                   ' Caption loss не является точностью на VQA.','']
         target=ROOT/'ADDITIVE_STATUS.md';temp=target.with_suffix('.tmp');temp.write_text('\n'.join(lines));temp.replace(target)
