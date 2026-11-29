@@ -350,6 +350,19 @@ def build(profile):
         target = output / name
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / name, target)
+    # Older local sync.sh copies paper_v1. Keep its immutable 18-weight
+    # contract, but publish current Markdown reports there as well.
+    for name in ('BENCHMARK_RESULTS.md', 'PUBLIC_BENCHMARK_PROTOCOL.md',
+                 'RESEARCH_RESULTS.md', 'RESEARCH_METHODS.md', 'RESEARCH_PARAMETER_COUNTS.json'):
+        if (ROOT / name).is_file():
+            shutil.copy2(ROOT / name, output / name)
+    for campaign in ('public_benchmarks_v1', 'common_pool_v1', 'qlora_baseline_v1', 'detection_mix_v1'):
+        for name in ('current_metrics.json', 'current_metrics.md', 'comparison.csv', 'FINAL_RESULTS.md'):
+            source = ROOT / 'research_results' / campaign / name
+            if source.is_file():
+                target = output / source.relative_to(ROOT)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(source, target)
     reports = output / 'reports'
     reports.mkdir(exist_ok=True)
     source_reports = ROOT / 'research_results/detection_mix_v1'
@@ -400,7 +413,11 @@ def build(profile):
 Профиль: {profile}. Ответы и проверки всех 18 финальных конфигураций включены.
 Выбранные веса: {len(selected)}. Политика: {selection}.
 
-По умолчанию sync.sh скачивает all-final: один финальный checkpoint каждого из 18 вариантов.
+Это совместимый прежний пакет 18 весов. Текущие MD-отчёты, в том числе
+BENCHMARK_RESULTS.md, включают общую серию 30 вариантов. Для скачивания всех 30
+финальных весов используйте актуальный sync.sh с источником exports/paper_v2/.
+
+В этом прежнем пакете all-final: один финальный checkpoint каждого из 18 вариантов.
 Веса сжимаются rsync при передаче, а локально сохраняются в исходном формате, без переквантования.
 Для пересчёта метрик по сохранённым ответам достаточно metrics (--metrics-only), без GPU и весов.
 Из Git-копии исходников:

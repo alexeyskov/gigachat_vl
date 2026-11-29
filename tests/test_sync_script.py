@@ -23,6 +23,8 @@ def remote(tmp_path):
         (directory / 'reports').mkdir(parents=True)
         (directory / 'manifest.json').write_text(json.dumps(dict(status='ready')))
         (directory / 'reports/table.csv').write_text('model,score\nexample,25\n')
+        (directory / 'BENCHMARK_RESULTS.md').write_text('# Public benchmarks\nscore: 25\n')
+        (directory / 'PUBLIC_BENCHMARK_PROTOCOL.md').write_text('# Benchmark protocol\n')
         (directory / '.env').write_text('PRIVATE=not-for-export')
         (directory / '.export_owner.json').write_text('{}')
         (directory / 'unfinished.partial').write_text('unfinished')
@@ -67,10 +69,14 @@ host = args.pop(0)
 assert host in ('root@fixture.invalid', 'fixture.invalid'), host
 if args[0] == 'rsync':
     mapped = [arg.replace('/workspace/gigachat_vl/exports/paper_v2', os.environ['SHIM_ROOT']) for arg in args[1:]]
+    calls = [json.loads(line) for line in Path(os.environ['SHIM_LOG']).read_text().splitlines()]
+    rsync_number = sum('rsync' in call for call in calls)
     if os.environ.get('SHIM_FAIL_ALWAYS'):
         raise SystemExit(int(os.environ['SHIM_FAIL_ALWAYS']))
+    if os.environ.get('SHIM_FAIL_PAYLOAD') and rsync_number > 1:
+        raise SystemExit(int(os.environ['SHIM_FAIL_PAYLOAD']))
     marker = os.environ.get('SHIM_CUT_STREAM_ONCE')
-    if marker and not Path(marker).exists():
+    if marker and rsync_number > 1 and not Path(marker).exists():
         Path(marker).touch()
         child = subprocess.Popen([os.environ['SHIM_RSYNC']] + mapped, stdout=subprocess.PIPE)
         remaining = 512 * 1024
@@ -118,9 +124,9 @@ def invoke(remote, *flags, check=True):
 
 
 def statistic_bytes(output, label):
-    match = re.search(re.escape(label)+r':\s+([\d.,]+)\s*([kKMGT]?)', output)
-    assert match, output
-    return float(match.group(1).replace(',', '')) * 1000**('KMGT'.find(match.group(2).upper())+1 if match.group(2) else 0)
+    matches = list(re.finditer(re.escape(label)+r':\s+([\d.,]+)\s*([kKMGT]?)', output))
+    assert matches, output
+    return sum(float(match.group(1).replace(',', '')) * 1000**('KMGT'.find(match.group(2).upper())+1 if match.group(2) else 0) for match in matches)
 
 
 def test_default_all_final_and_repeat_preserves_local_files(remote):
@@ -148,6 +154,7 @@ def test_default_all_final_and_repeat_preserves_local_files(remote):
 def test_metrics_profile_has_no_weights(remote):
     invoke(remote, '--metrics-only')
     assert (remote[1] / 'reports/table.csv').exists()
+    assert (remote[1] / 'BENCHMARK_RESULTS.md').read_bytes()==(remote[0]/'metrics/BENCHMARK_RESULTS.md').read_bytes()
     assert not (remote[1] / 'weights').exists()
 
 
@@ -206,7 +213,60 @@ def test_connection_cut_mid_file_automatically_retries_and_resumes(remote):
     assert '2/5' in result.stderr
     assert statistic_bytes(result.stdout, 'Matched data') > 128*1024
     calls = [json.loads(line) for line in Path(env['SHIM_LOG']).read_text().splitlines()]
-    assert sum('rsync' in call for call in calls) == 2
+    assert sum('rsync' in call for call in calls) == 3
+
+
+def test_report_is_downloaded_before_payload_even_when_payload_fails(remote):
+    root,destination,env=remote
+    env['SHIM_FAIL_PAYLOAD']='23'
+    result=invoke(remote,check=False)
+    assert result.returncode==23
+    assert (destination/'BENCHMARK_RESULTS.md').read_bytes()==(root/'all-final/BENCHMARK_RESULTS.md').read_bytes()
+    assert 'Отчёт сохранён: '+str(destination/'BENCHMARK_RESULTS.md') in result.stdout
+    assert not (destination/'weights/state.pt').exists()
+    assert 'Готово:' not in result.stdout
+
+
+def test_missing_server_report_fails_before_transfer(remote):
+    root,destination,env=remote
+    (root/'all-final/BENCHMARK_RESULTS.md').unlink()
+    result=invoke(remote,check=False)
+    assert result.returncode!=0
+    calls=[json.loads(line) for line in Path(env['SHIM_LOG']).read_text().splitlines()]
+    assert not any('rsync' in call for call in calls)
+    assert 'BENCHMARK_RESULTS.md' in result.stderr and 'Готово:' not in result.stdout
+
+
+def test_missing_local_report_cannot_report_success(remote):
+    root,destination,env=remote
+    wrapper=Path(env['PATH'].split(os.pathsep)[0])/'rsync'
+    wrapper.write_text('''#!/usr/bin/env python3
+import os,subprocess,sys
+from pathlib import Path
+result=subprocess.run([os.environ['SHIM_RSYNC'],*sys.argv[1:]])
+if '--include=/*.md' in sys.argv:
+    (Path(os.environ['SHIM_LOCAL_DESTINATION'])/'BENCHMARK_RESULTS.md').unlink(missing_ok=True)
+raise SystemExit(result.returncode)
+''')
+    wrapper.chmod(0o755);env['SHIM_LOCAL_DESTINATION']=str(destination)
+    result=invoke(remote,check=False)
+    assert result.returncode!=0
+    assert 'BENCHMARK_RESULTS.md' in result.stderr and 'Готово:' not in result.stdout
+    assert not (destination/'weights/state.pt').exists()
+
+
+def test_report_content_is_updated_even_when_size_and_mtime_match(remote):
+    root,destination,_=remote
+    invoke(remote)
+    weight=destination/'weights/state.pt'
+    original=(weight.stat().st_ino,weight.stat().st_mtime_ns)
+    report=root/'all-final/BENCHMARK_RESULTS.md';old=report.stat()
+    report.write_text(report.read_text().replace('score: 25','score: 42'))
+    os.utime(report,ns=(old.st_atime_ns,old.st_mtime_ns))
+    result=invoke(remote)
+    assert (destination/'BENCHMARK_RESULTS.md').read_bytes()==report.read_bytes()
+    assert 'score: 42' in (destination/'BENCHMARK_RESULTS.md').read_text()
+    assert original==(weight.stat().st_ino,weight.stat().st_mtime_ns)
 
 
 def test_network_retries_are_bounded(remote):

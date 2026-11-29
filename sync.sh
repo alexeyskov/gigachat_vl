@@ -24,6 +24,8 @@ rsync, а на компьютере сохраняются в исходном �
 Объём пакета выводится перед скачиванием. Исходники переносятся через Git.
 Отдельные benchmark-отчёты и завершённые предсказания также включены.
 Для новых результатов продолжающейся benchmark-серии повторите синхронизацию.
+Markdown-отчёты скачиваются первыми, до весов. BENCHMARK_RESULTS.md проверяется
+на сервере и локально; его полный локальный путь выводится после получения.
 
   --dry-run   Показать изменения без скачивания содержимого файлов.
               Пакет на сервере уже должен быть подготовлен.
@@ -183,6 +185,7 @@ if (( dry_run )); then rsync_args+=(--dry-run --itemize-changes); fi
 rsync_args+=(-z)
 
 remote_path="/workspace/gigachat_vl/exports/paper_v2/${profile}"
+printf 'Версия sync.sh: 2026-11-29, пакет paper_v2, отчёты скачиваются первыми.\n'
 printf 'Источник: %s:%s\nПрофиль: %s\nКаталог копии: %s\n' "$remote" "$ssh_port" "$profile" "$destination"
 if (( dry_run )); then
     ssh "${ssh_args[@]}" "$remote" "test -s ${remote_path}/manifest.json" || \
@@ -192,6 +195,8 @@ else
     ssh "${ssh_args[@]}" "$remote" \
         "/venv/main/bin/python -u /workspace/gigachat_vl/scripts/prepare_paper_export_v2.py --profile ${profile}"
 fi
+ssh "${ssh_args[@]}" "$remote" "test -s ${remote_path}/BENCHMARK_RESULTS.md" || \
+    fail 'На сервере в выбранном пакете отсутствует BENCHMARK_RESULTS.md; синхронизация не начата.'
 printf '\nРазмер данных на сервере:\n'
 ssh "${ssh_args[@]}" "$remote" "du -sh ${remote_path}"
 printf '\nСвободное место на локальном диске:\n'
@@ -200,6 +205,12 @@ df -h "$destination"
 printf '\nСкачивание выбранного пакета результатов\n'
 printf 'Готовые файлы пропускаются; недокачанные части используются повторно.\n'
 transfer_bundle() {
+    if [[ "$1" == reports ]]; then
+        rsync "${rsync_args[@]}" --checksum -e "$ssh_transport" \
+            --include='/*.md' --include='/RESEARCH_PARAMETER_COUNTS.json' --exclude='*' \
+            "${remote}:${remote_path}/" "$destination/"
+        return $?
+    fi
     rsync "${rsync_args[@]}" -e "$ssh_transport" \
         --exclude='.git/' --exclude='.codex/' \
         --exclude='.env' --exclude='.env.*' --exclude='.hf_home/' \
@@ -210,31 +221,47 @@ transfer_bundle() {
         "${remote}:${remote_path}/" "$destination/"
 }
 
-attempt=1
-while :; do
-    if transfer_bundle; then
-        break
-    else
-        transfer_status=$?
-    fi
-    # A cut compressed stream can also surface as a protocol error (code2).
-    # Disk/permission errors and explicit interrupts are not retried.
-    retryable=0
-    case "$transfer_status" in 2|10|12|30|35|255) retryable=1 ;; esac
-    if (( dry_run || ! retryable || attempt >= max_attempts )); then
-        printf '\nПередача не завершена (код %s). Полученные части сохранены.\n' "$transfer_status" >&2
-        printf 'Для докачки повторите ту же команду с каталогом: %s\n' "$destination" >&2
-        exit "$transfer_status"
-    fi
-    attempt=$((attempt + 1))
-    printf '\nОбрыв связи (код %s). Докачка: попытка %s/%s через %s секунд.\n' \
-        "$transfer_status" "$attempt" "$max_attempts" "$retry_delay" >&2
-    sleep "$retry_delay"
-done
+transfer_with_retry() {
+    local phase=$1 attempt=1 transfer_status retryable
+    while :; do
+        if transfer_bundle "$phase"; then
+            break
+        else
+            transfer_status=$?
+        fi
+        # A cut compressed stream can also surface as a protocol error (code2).
+        # Disk/permission errors and explicit interrupts are not retried.
+        retryable=0
+        case "$transfer_status" in 2|10|12|30|35|255) retryable=1 ;; esac
+        if (( dry_run || ! retryable || attempt >= max_attempts )); then
+            printf '\nПередача не завершена (код %s). Полученные части сохранены.\n' "$transfer_status" >&2
+            printf 'Для докачки повторите ту же команду с каталогом: %s\n' "$destination" >&2
+            exit "$transfer_status"
+        fi
+        attempt=$((attempt + 1))
+        printf '\nОбрыв связи (код %s). Докачка: попытка %s/%s через %s секунд.\n' \
+            "$transfer_status" "$attempt" "$max_attempts" "$retry_delay" >&2
+        sleep "$retry_delay"
+    done
+}
+
+printf '\nСначала Markdown-отчёты:\n'
+transfer_with_retry reports
+if (( ! dry_run )); then
+    [[ -s "$destination/BENCHMARK_RESULTS.md" ]] || \
+        fail "BENCHMARK_RESULTS.md не получен: $destination/BENCHMARK_RESULTS.md"
+    printf '\nОтчёт сохранён: %s/BENCHMARK_RESULTS.md\n' "$destination"
+fi
+printf '\nОстальные файлы пакета:\n'
+transfer_with_retry bundle
+if (( ! dry_run )); then
+    [[ -s "$destination/BENCHMARK_RESULTS.md" ]] || \
+        fail "После передачи отсутствует BENCHMARK_RESULTS.md: $destination"
+fi
 trap - INT TERM
 
 if (( dry_run )); then
     printf '\nПредварительный просмотр завершён. Уберите --dry-run для скачивания.\n'
 else
-    printf '\nГотово: %s\nПовторите эту же команду для следующей синхронизации.\n' "$destination"
+    printf '\nГотово: %s\nОтчёт: %s/BENCHMARK_RESULTS.md\nПовторите эту же команду для следующей синхронизации.\n' "$destination" "$destination"
 fi
