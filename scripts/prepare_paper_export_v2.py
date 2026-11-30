@@ -151,6 +151,33 @@ def build(profile):
     owner=output/'.export_owner.json'
     if owner.exists():append_contract(legacy.read(owner),contract)
     mirror_legacy(legacy.EXPORT_ROOT/profile,output)
+    repair_manifest = output / 'research_results/grounded_continuation_v1/weights.json'
+    repair_weights = {}
+    if profile == 'all-final' and repair_manifest.is_file():
+        repair_weights = legacy.read(repair_manifest)
+        namespace = Path('runs/research/grounded_continuation_v1')
+        expected = {str(namespace / method / 'selected.pt') for method in ('R2', 'R5', 'R6')}
+        expected.add(str(namespace / 'concepts/best.pt'))
+        if set(repair_weights) != expected:
+            raise ValueError('Expected the three selected deltas and their shared visual head')
+        for relative, proof in repair_weights.items():
+            source = ROOT / relative
+            if source.stat().st_size != proof['bytes'] or legacy.sha(source) != proof['sha256']:
+                raise ValueError('Grounding continuation weights differ from report: ' + relative)
+            link_payload(source, output / relative)
+    direct_manifest = output / 'research_results/direct_grounding_v1/weights.json'
+    direct_weights = {}
+    if profile == 'all-final' and direct_manifest.is_file():
+        direct_weights = legacy.read(direct_manifest)
+        expected = {f'runs/research/direct_grounding_v1/{method}/best.pt'
+                    for method in ('R2', 'R5', 'R6')}
+        if set(direct_weights) != expected:
+            raise ValueError('Expected three numeric grounded adapters')
+        for relative, proof in direct_weights.items():
+            source = ROOT / relative
+            if source.stat().st_size != proof['bytes'] or legacy.sha(source) != proof['sha256']:
+                raise ValueError('Direct grounding checkpoint differs from its proof')
+            link_payload(source, output / relative)
     for row in extra:
         run=ROOT/row['run'];destination=output/row['run']
         legacy.copy_metadata(run,destination)
@@ -191,10 +218,24 @@ def build(profile):
     selected=rows if profile=='all-final' else []
     campaign_summary=('Включены все30 вариантов:18 R1/R2/R3,6 R4/R5 и6 R6.' if len(rows)==30 else
         'Включены прежние18 вариантов R1/R2/R3 и6 R4/R5; R6 добавляется автоматически, когда вся его серия пройдёт native proofs.')
+    repair_note = ''
+    if repair_manifest.is_file():
+        repair_note = ('\nДообучение GigaChat R2, R5 и R6 описано в research_results/GROUNDING_REPAIR_RESULTS.md. '
+                       'Папка research_results/grounded_continuation_v1 содержит ответы и таблицы.')
+        if repair_weights:
+            repair_note += (' Три добавки к родительским весам и общая зрительная голова лежат '
+                            'в runs/research/grounded_continuation_v1.\n')
+    if direct_manifest.is_file():
+        repair_note += ('\nПроверка адаптера с непрерывным входом описана в '
+                        'research_results/DIRECT_GROUNDING_RESULTS.md. '
+                        'Ответы и таблицы собраны в research_results/direct_grounding_v1.\n')
+        if direct_weights:
+            repair_note += 'Три выбранных адаптера находятся в runs/research/direct_grounding_v1.\n'
     (output/'README.md').write_text(f'''# Итоговый пакет результатов
 
 Вариантов: {len(rows)}; профиль: {profile}; финальных checkpoint: {len(selected)}.
 {campaign_summary}
+{repair_note}
 Один финальный checkpoint на конфигурацию. Полные training datasets, промежуточные веса и исходники не копируются.
 Базовые HF модели берутся по pinned repo/revision; QLoRA-веса требуют соответствующую frozen LLM. Код берётся через Git.
 Описание R1–R6 и таблицы общих/активных параметров: RESEARCH_METHODS.md.
@@ -224,6 +265,8 @@ VQA116 — внутренняя teacher-reference macro; detection F1 — не C
                       and path.name not in ('manifest.json','.export_owner.json'))
     manifest=dict(status='ready',version=2,profile=profile,created_UTC=time.strftime('%Y-%m-%d %H:%M:%S UTC',time.gmtime()),
         final_metric_rows=len(rows),selected_weights=selected,download_bytes=payload_bytes,
+        grounding_continuation_payloads=repair_weights,
+        direct_grounding_payloads=direct_weights,
         previous18_weight_bytes=sum(row['checkpoint_bytes'] for row in base_rows) if selected else 0,
         additional_weight_bytes=sum(row['checkpoint_bytes'] for row in extra) if selected else 0,
         original_selected_weight_bytes=sum(row['checkpoint_bytes'] for row in selected),
@@ -233,7 +276,9 @@ VQA116 — внутренняя teacher-reference macro; detection F1 — не C
         manifest.update(public_benchmark_completed_evaluations=public_evaluations,public_benchmark_total_evaluations=90,
                         public_benchmark_images_and_feature_cache_included=False)
     legacy.atomic(owner,contract);legacy.atomic(output/'manifest.json',manifest)
-    legacy.emit('export_ready',version=2,profile=profile,variants=len(rows),weights=len(selected),download_GiB=round(payload_bytes/2**30,3))
+    legacy.emit('export_ready',version=2,profile=profile,variants=len(rows),weights=len(selected),
+                grounding_continuation_payloads=len(repair_weights),direct_grounding_payloads=len(direct_weights),
+                download_GiB=round(payload_bytes/2**30,3))
     return manifest
 
 

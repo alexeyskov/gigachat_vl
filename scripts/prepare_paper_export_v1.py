@@ -318,6 +318,120 @@ def evaluation_assets(selected):
     return sorted((str(path.relative_to(ROOT)), path) for path in files)
 
 
+def copy_grounding_repair(output):
+    study = ROOT / 'research_results/grounded_continuation_v1'
+    receipt = study / 'report_validation.json'
+    if not receipt.is_file():
+        status = study / 'STATUS.md'
+        if status.is_file():
+            destination = output / status.relative_to(ROOT)
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(status, destination)
+        return
+    proof = read(receipt)
+    report = study.parent / 'GROUNDING_REPAIR_RESULTS.md'
+    if (proof['status'] != 'passed' or sha(report) != proof['report_sha256']
+            or sha(study / 'summary.csv') != proof['summary_sha256']):
+        raise ValueError('Grounding continuation report or summary failed verification')
+    files = [report, receipt]
+    for name in ('commands.sh', 'summary.csv', 'branch_ablation.csv', 'detection.csv', 'r5_minus_r6.csv', 'mmstar_categories.csv', 'weights.json', 'provenance.json',
+                 'old_projector_audit.json', 'original_supervision.json', 'detection_errors.json', 'data_manifest.json', 'semantic_training.json',
+                 'features_ready.json', 'test.json', 'dev.json', 'STATUS.md'):
+        files.append(study / name)
+    for method in ('R2', 'R5', 'R6'):
+        run = study / method
+        if (run / 'batch_diagnostic.json').is_file():
+            files.append(run / 'batch_diagnostic.json')
+        for name in ('config.json', 'path_check.json', 'progress.jsonl', 'test.json', 'selection.json',
+                     'training_complete.json', 'semantic/config.json', 'semantic/progress.jsonl',
+                     'semantic/test.json', 'semantic/branch_ablation.json', 'semantic/bridge_audit.json'):
+            files.append(run / name)
+        for dataset in ('RealWorldQA', 'MMStar', 'detection_test64'):
+            for condition in ('correct', 'shuffled', 'text_only'):
+                directory = run / 'public' / dataset / condition
+                files.extend(directory / name for name in ('protocol.json', 'predictions.jsonl', 'summary.json', 'batch_replay.json'))
+                if dataset != 'detection_test64':
+                    files.append(directory / 'official_score.json')
+    for source in files:
+        target = output / source.relative_to(ROOT)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, target)
+
+
+def copy_direct_grounding(output):
+    study = ROOT / "research_results/direct_grounding_v1"
+    receipt = study / "report_validation.json"
+    status = study / "STATUS.md"
+    if status.is_file():
+        destination = output / status.relative_to(ROOT)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(status, destination)
+    if not receipt.is_file():
+        return
+    report = study.parent / "DIRECT_GROUNDING_RESULTS.md"
+    proof = read(receipt)
+    if (
+        proof["status"] != "passed"
+        or sha(report) != proof["report_sha256"]
+        or sha(study / "summary.csv") != proof["summary_sha256"]
+        or sha(study / "detection.csv") != proof["detection_sha256"]
+    ):
+        raise ValueError("Direct grounding tables differ from their verification receipt")
+    sources = [report, receipt]
+    if (study / "single_image_smoke.json").is_file():
+        sources.append(study / "single_image_smoke.json")
+    sources.extend(
+        study / name
+        for name in (
+            "summary.csv",
+            "detection.csv",
+            "r5_minus_r6.csv",
+            "mmstar_categories.csv",
+            "answer_choices.csv",
+            "channel_ablation.csv",
+            "detection_errors.json",
+            "weights.json",
+            "commands.sh",
+            "protocol.json",
+            "fresh_test.json",
+        )
+    )
+    for method in ("R2", "R5", "R6"):
+        run = study / method
+        sources.extend(
+            run / name
+            for name in (
+                "teacher.json",
+                "training.json",
+                "selection.json",
+                "input_check.json",
+                "progress.jsonl",
+                "fresh_pairs.json",
+                "internal_pairs.json",
+                "fresh_channel_ablation.json",
+            )
+        )
+        sources.extend(run.glob("dev_*.json"))
+        for dataset in ("RealWorldQA", "MMStar", "detection_test64"):
+            for condition in ("correct", "shuffled", "text_only"):
+                directory = run / "public" / dataset / condition
+                sources.extend(
+                    directory / name
+                    for name in (
+                        "protocol.json",
+                        "summary.json",
+                        "predictions.jsonl",
+                        "batch_replay.json",
+                    )
+                )
+                if dataset != "detection_test64":
+                    sources.append(directory / "official_score.json")
+    for source in sources:
+        target = output / source.relative_to(ROOT)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source,target)
+
+
 def build(profile):
     rows = final_rows()
     selected = choose_weights(rows, profile)
@@ -375,18 +489,23 @@ def build(profile):
                 target = output / source.relative_to(ROOT)
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(source, target)
-    grounding = ROOT / 'research_results/image_grounding_v1'
-    receipt = grounding / 'report_validation.json'
-    grounding_report = ROOT / 'research_results/IMAGE_GROUNDING_RESULTS.md'
-    if (receipt.is_file() and grounding_report.is_file() and read(receipt).get('status') == 'passed'
-            and read(receipt).get('independent_Markdown_CSV_table_check') is True):
-        if sha(grounding_report) != read(receipt)['report_sha256']:
-            raise ValueError('Image-grounding report differs from its validation receipt')
-        for source in [grounding_report, *sorted(grounding.rglob('*'))]:
-            if source.is_file() and source.suffix in ('.md', '.json', '.jsonl', '.csv', '.sh'):
-                target = output / source.relative_to(ROOT)
-                target.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(source, target)
+    for namespace, report_name in (
+            ('image_grounding_v1', 'IMAGE_GROUNDING_RESULTS.md'),
+            ('qwen_image_grounding_v1', 'QWEN_IMAGE_GROUNDING_RESULTS.md')):
+        grounding = ROOT / 'research_results' / namespace
+        receipt = grounding / 'report_validation.json'
+        grounding_report = ROOT / 'research_results' / report_name
+        if (receipt.is_file() and grounding_report.is_file() and read(receipt).get('status') == 'passed'
+                and read(receipt).get('independent_Markdown_CSV_table_check') is True):
+            if sha(grounding_report) != read(receipt)['report_sha256']:
+                raise ValueError('Image-grounding report differs from its validation receipt')
+            for source in [grounding_report, *sorted(grounding.rglob('*'))]:
+                if source.is_file() and source.suffix in ('.md', '.json', '.jsonl', '.csv', '.sh'):
+                    target = output / source.relative_to(ROOT)
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(source, target)
+    copy_grounding_repair(output)
+    copy_direct_grounding(output)
     reports = output / 'reports'
     reports.mkdir(exist_ok=True)
     source_reports = ROOT / 'research_results/detection_mix_v1'

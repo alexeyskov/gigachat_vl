@@ -27,6 +27,12 @@ def remote(tmp_path):
         (directory / 'PUBLIC_BENCHMARK_PROTOCOL.md').write_text('# Benchmark protocol\n')
         (directory / 'research_results').mkdir()
         (directory / 'research_results/IMAGE_GROUNDING_RESULTS.md').write_text('# Paired image grounding\n')
+        (directory / 'research_results/QWEN_IMAGE_GROUNDING_RESULTS.md').write_text('# Native Qwen image control\n')
+        (directory / 'research_results/GROUNDING_REPAIR_RESULTS.md').write_text('# Continued training\n')
+        (directory / 'research_results/DIRECT_GROUNDING_RESULTS.md').write_text('# Continuous visual inputs\n')
+        status = directory / 'research_results/direct_grounding_v1/STATUS.md'
+        status.parent.mkdir()
+        status.write_text('# Direct training progress\n')
         (directory / '.env').write_text('PRIVATE=not-for-export')
         (directory / '.export_owner.json').write_text('{}')
         (directory / 'unfinished.partial').write_text('unfinished')
@@ -159,6 +165,9 @@ def test_metrics_profile_has_no_weights(remote):
     assert (remote[1] / 'BENCHMARK_RESULTS.md').read_bytes()==(remote[0]/'metrics/BENCHMARK_RESULTS.md').read_bytes()
     assert not (remote[1] / 'weights').exists()
     assert (remote[1] / 'research_results/IMAGE_GROUNDING_RESULTS.md').is_file()
+    assert (remote[1] / 'research_results/QWEN_IMAGE_GROUNDING_RESULTS.md').is_file()
+    assert (remote[1] / 'research_results/GROUNDING_REPAIR_RESULTS.md').is_file()
+    assert (remote[1] / 'research_results/DIRECT_GROUNDING_RESULTS.md').is_file()
 
 
 def test_all_final_keeps_hardlinks_and_native_bytes(remote):
@@ -228,6 +237,10 @@ def test_report_is_downloaded_before_payload_even_when_payload_fails(remote):
     assert 'Отчёт сохранён: '+str(destination/'BENCHMARK_RESULTS.md') in result.stdout
     assert not (destination/'weights/state.pt').exists()
     assert (destination/'research_results/IMAGE_GROUNDING_RESULTS.md').is_file()
+    assert (destination/'research_results/QWEN_IMAGE_GROUNDING_RESULTS.md').is_file()
+    assert (destination/'research_results/GROUNDING_REPAIR_RESULTS.md').is_file()
+    assert (destination/'research_results/DIRECT_GROUNDING_RESULTS.md').is_file()
+    assert (destination/'research_results/direct_grounding_v1/STATUS.md').is_file()
     assert 'Готово:' not in result.stdout
 
 
@@ -282,11 +295,23 @@ def test_network_retries_are_bounded(remote):
 
 
 def test_non_transport_error_is_not_retried(remote):
-    remote[2]['SHIM_FAIL_ALWAYS'] = '23'
+    # An SSH child exiting23 can be observed by real rsync as protocol error12,
+    # depending on stream timing. Inject the actual client error instead.
+    client = Path(remote[2]['PATH'].split(os.pathsep)[0]) / 'rsync'
+    attempts = client.with_name('client_attempts.txt')
+    remote[2]['CLIENT_ATTEMPT_LOG'] = str(attempts)
+    client.write_text('''#!/usr/bin/env python3
+import os
+with open(os.environ['CLIENT_ATTEMPT_LOG'], 'a') as handle:
+    handle.write('attempt\\n')
+raise SystemExit(23)
+''')
+    client.chmod(0o755)
     result = invoke(remote, check=False)
-    assert result.returncode != 0
+    assert result.returncode == 23
+    assert attempts.read_text().splitlines() == ['attempt']
     calls = [json.loads(line) for line in Path(remote[2]['SHIM_LOG']).read_text().splitlines()]
-    assert sum('rsync' in call for call in calls) == 1
+    assert sum('rsync' in call for call in calls) == 0
 
 
 def test_dry_run_does_not_prepare_or_transfer(remote):

@@ -208,7 +208,12 @@ transfer_bundle() {
     if [[ "$1" == reports ]]; then
         rsync "${rsync_args[@]}" --checksum -e "$ssh_transport" \
             --include='/*.md' --include='/RESEARCH_PARAMETER_COUNTS.json' \
-            --include='/research_results/' --include='/research_results/IMAGE_GROUNDING_RESULTS.md' --exclude='*' \
+            --include='/research_results/' --include='/research_results/IMAGE_GROUNDING_RESULTS.md' \
+            --include='/research_results/QWEN_IMAGE_GROUNDING_RESULTS.md' \
+            --include='/research_results/GROUNDING_REPAIR_RESULTS.md' \
+            --include='/research_results/DIRECT_GROUNDING_RESULTS.md' \
+            --include='/research_results/direct_grounding_v1/' \
+            --include='/research_results/direct_grounding_v1/STATUS.md' --exclude='*' \
             "${remote}:${remote_path}/" "$destination/"
         return $?
     fi
@@ -254,6 +259,15 @@ if (( ! dry_run )); then
     printf '\nОтчёт сохранён: %s/BENCHMARK_RESULTS.md\n' "$destination"
     if [[ -s "$destination/research_results/IMAGE_GROUNDING_RESULTS.md" ]]; then
         printf 'Отчёт о соответствии изображения: %s/research_results/IMAGE_GROUNDING_RESULTS.md\n' "$destination"
+    fi
+    if [[ -s "$destination/research_results/QWEN_IMAGE_GROUNDING_RESULTS.md" ]]; then
+        printf 'Контроль исходной Qwen: %s/research_results/QWEN_IMAGE_GROUNDING_RESULTS.md\n' "$destination"
+    fi
+    if [[ -s "$destination/research_results/GROUNDING_REPAIR_RESULTS.md" ]]; then
+        printf 'Дообучение GigaChat: %s/research_results/GROUNDING_REPAIR_RESULTS.md\n' "$destination"
+    fi
+    if [[ -s "$destination/research_results/DIRECT_GROUNDING_RESULTS.md" ]]; then
+        printf 'Прямой визуальный адаптер: %s/research_results/DIRECT_GROUNDING_RESULTS.md\n' "$destination"
     fi
 fi
 printf '\nОстальные файлы пакета:\n'
