@@ -73,6 +73,7 @@ def report():
     lines=['# Открытые VLM-бенчмарки: финальные R1–R6','',
         f"Обновлено: {payload['updated_UTC']}. Полных оценок: **{complete}/90**, моделей:30. Статус: `{status}`.",
         f"Сохранено ответов: {inferred}/{payload['total_predictions']}. Активная конфигурация: `{state.get('active_job','—')}`.",'',
+        '`giga31` — GigaChat3.1 **10B-A1.8B**: исходная LLM содержит **10.672534 B параметров всего, 1.825174 B активных на токен** (B = 10⁹), без vision encoder, MLP и добавлений R1–R6. Размеры каждого обученного варианта и правила подсчёта: [RESEARCH_METHODS.md](RESEARCH_METHODS.md).','',
         'Полные RealWorldQA (765), MMStar (1500) и OCRBench (1000), без случайного сокращения. Наборы выбраны по таблицам [Qwen2.5-VL](https://arxiv.org/html/2502.13923v1); MMStar/OCRBench также используются в [InternVL3](https://arxiv.org/html/2504.10479v1).',
         'Использованы исходные prompts и scorers pinned VLMEvalKit, MCQ `exact_matching`, без внешнего LLM-судьи. Greedy, до64 новых токенов, context4096, до729 визуальных токенов; NF4+QLoRA для R1/R3/R4/R5/R6 и full weights для R2. Это самостоятельный прогон с зафиксированным бюджетом, не воспроизведение чисел статьи.','',
         '| Модель | Энкодер | Метод | RealWorldQA, % | MMStar, % | OCRBench, /1000 |',

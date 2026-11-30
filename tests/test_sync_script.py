@@ -25,6 +25,8 @@ def remote(tmp_path):
         (directory / 'reports/table.csv').write_text('model,score\nexample,25\n')
         (directory / 'BENCHMARK_RESULTS.md').write_text('# Public benchmarks\nscore: 25\n')
         (directory / 'PUBLIC_BENCHMARK_PROTOCOL.md').write_text('# Benchmark protocol\n')
+        (directory / 'research_results').mkdir()
+        (directory / 'research_results/IMAGE_GROUNDING_RESULTS.md').write_text('# Paired image grounding\n')
         (directory / '.env').write_text('PRIVATE=not-for-export')
         (directory / '.export_owner.json').write_text('{}')
         (directory / 'unfinished.partial').write_text('unfinished')
@@ -156,6 +158,7 @@ def test_metrics_profile_has_no_weights(remote):
     assert (remote[1] / 'reports/table.csv').exists()
     assert (remote[1] / 'BENCHMARK_RESULTS.md').read_bytes()==(remote[0]/'metrics/BENCHMARK_RESULTS.md').read_bytes()
     assert not (remote[1] / 'weights').exists()
+    assert (remote[1] / 'research_results/IMAGE_GROUNDING_RESULTS.md').is_file()
 
 
 def test_all_final_keeps_hardlinks_and_native_bytes(remote):
@@ -224,6 +227,7 @@ def test_report_is_downloaded_before_payload_even_when_payload_fails(remote):
     assert (destination/'BENCHMARK_RESULTS.md').read_bytes()==(root/'all-final/BENCHMARK_RESULTS.md').read_bytes()
     assert 'Отчёт сохранён: '+str(destination/'BENCHMARK_RESULTS.md') in result.stdout
     assert not (destination/'weights/state.pt').exists()
+    assert (destination/'research_results/IMAGE_GROUNDING_RESULTS.md').is_file()
     assert 'Готово:' not in result.stdout
 
 

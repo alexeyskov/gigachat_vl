@@ -185,7 +185,7 @@ if (( dry_run )); then rsync_args+=(--dry-run --itemize-changes); fi
 rsync_args+=(-z)
 
 remote_path="/workspace/gigachat_vl/exports/paper_v2/${profile}"
-printf 'Версия sync.sh: 2026-11-29, пакет paper_v2, отчёты скачиваются первыми.\n'
+printf 'Версия sync.sh: 2026-11-30, пакет paper_v2, отчёты скачиваются первыми.\n'
 printf 'Источник: %s:%s\nПрофиль: %s\nКаталог копии: %s\n' "$remote" "$ssh_port" "$profile" "$destination"
 if (( dry_run )); then
     ssh "${ssh_args[@]}" "$remote" "test -s ${remote_path}/manifest.json" || \
@@ -207,7 +207,8 @@ printf 'Готовые файлы пропускаются; недокачанн
 transfer_bundle() {
     if [[ "$1" == reports ]]; then
         rsync "${rsync_args[@]}" --checksum -e "$ssh_transport" \
-            --include='/*.md' --include='/RESEARCH_PARAMETER_COUNTS.json' --exclude='*' \
+            --include='/*.md' --include='/RESEARCH_PARAMETER_COUNTS.json' \
+            --include='/research_results/' --include='/research_results/IMAGE_GROUNDING_RESULTS.md' --exclude='*' \
             "${remote}:${remote_path}/" "$destination/"
         return $?
     fi
@@ -251,6 +252,9 @@ if (( ! dry_run )); then
     [[ -s "$destination/BENCHMARK_RESULTS.md" ]] || \
         fail "BENCHMARK_RESULTS.md не получен: $destination/BENCHMARK_RESULTS.md"
     printf '\nОтчёт сохранён: %s/BENCHMARK_RESULTS.md\n' "$destination"
+    if [[ -s "$destination/research_results/IMAGE_GROUNDING_RESULTS.md" ]]; then
+        printf 'Отчёт о соответствии изображения: %s/research_results/IMAGE_GROUNDING_RESULTS.md\n' "$destination"
+    fi
 fi
 printf '\nОстальные файлы пакета:\n'
 transfer_with_retry bundle

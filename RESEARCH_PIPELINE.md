@@ -14,6 +14,8 @@
 | LFM2.5-8B-A1B | `LiquidAI/LFM2.5-8B-A1B` |
 | GigaChat 3.1 10B-A1.8B | `ai-sage/GigaChat3.1-10B-A1.8B-bf16` |
 
+Для GigaChat 3.1 обозначение **10B-A1.8B** соответствует исходной языковой MoE: по локальному аудиту **10.672534 B параметров всего** и **1.825174 B активных на токен**, B = 10⁹. Vision encoder, MLP и добавления R1–R6 считаются отдельно; определения и таблицы всех вариантов находятся в [RESEARCH_METHODS.md](RESEARCH_METHODS.md).
+
 Два frozen encoder: SigLIP2 `google/siglip2-so400m-patch14-384` и vision encoder + native merger из `Qwen/Qwen2.5-VL-7B-Instruct`. Для Qwen используется локальный vision-only экспорт, профиль `qwen_native_bounded_729`, максимум 729 визуальных токенов. Языковая часть донора не загружается. Ревизии фиксированы model inventory/метаданными экспорта. GPT-OSS, Gemma и дополнительные seeds исключены; seed эксперимента42.
 
 | Метод | Обучение языковой базы | Новая ветвь |

@@ -274,6 +274,20 @@ def copy_metadata(run, target):
             shutil.copy2(source, destination)
 
 
+def evaluation_cache_namespace(cache, fingerprint, config):
+    # Derived checkpoints explicitly forbid the legacy namespace, even when
+    # another evaluator has since populated a sibling with the same fingerprint.
+    if config.get('derived_vision_schema') == 'research_derived_vision_local_v1':
+        namespace = cache / 'derived_vision_v1' / fingerprint
+        if not namespace.is_dir():
+            raise ValueError('Exact derived cached feature namespace not found')
+        return namespace
+    candidates = [p for p in (cache / fingerprint, cache / 'derived_vision_v1' / fingerprint) if p.is_dir()]
+    if len(candidates) != 1:
+        raise ValueError('Exact cached feature namespace not found')
+    return candidates[0]
+
+
 def evaluation_assets(selected):
     names = ['datasets/research/budget18-en-v1/release.json',
              'datasets/research/budget18-en-v1/sft_validation.jsonl',
@@ -294,12 +308,10 @@ def evaluation_assets(selected):
         fingerprint = read(run / 'initialization.json')['cache_fingerprint']
         cache = Path(config['cache_dir'])
         cache = cache if cache.is_absolute() else ROOT / cache
-        candidates = [p for p in (cache / fingerprint, cache / 'derived_vision_v1' / fingerprint) if p.is_dir()]
-        if len(candidates) != 1:
-            raise ValueError('Exact cached feature namespace not found')
+        namespace = evaluation_cache_namespace(cache, fingerprint, config)
         for image_hash in image_hashes:
             key = hashlib.sha256((fingerprint + image_hash).encode()).hexdigest()
-            files.add((candidates[0] / key[:2] / (key + '.pt')).resolve(strict=True))
+            files.add((namespace / key[:2] / (key + '.pt')).resolve(strict=True))
     for path in files:
         if not path.is_relative_to(ROOT) or not path.is_file():
             raise ValueError('Evaluation asset outside the experiment workspace')
@@ -360,6 +372,18 @@ def build(profile):
         for name in ('current_metrics.json', 'current_metrics.md', 'comparison.csv', 'FINAL_RESULTS.md'):
             source = ROOT / 'research_results' / campaign / name
             if source.is_file():
+                target = output / source.relative_to(ROOT)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(source, target)
+    grounding = ROOT / 'research_results/image_grounding_v1'
+    receipt = grounding / 'report_validation.json'
+    grounding_report = ROOT / 'research_results/IMAGE_GROUNDING_RESULTS.md'
+    if (receipt.is_file() and grounding_report.is_file() and read(receipt).get('status') == 'passed'
+            and read(receipt).get('independent_Markdown_CSV_table_check') is True):
+        if sha(grounding_report) != read(receipt)['report_sha256']:
+            raise ValueError('Image-grounding report differs from its validation receipt')
+        for source in [grounding_report, *sorted(grounding.rglob('*'))]:
+            if source.is_file() and source.suffix in ('.md', '.json', '.jsonl', '.csv', '.sh'):
                 target = output / source.relative_to(ROOT)
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(source, target)

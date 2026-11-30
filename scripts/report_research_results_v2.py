@@ -32,6 +32,7 @@ def render(final,common,state,baseline,r6=None,r6_state=None):
         raise ValueError('Canonical final table requires all18 unique configurations')
     now=time.strftime('%Y-%m-%d %H:%M:%S UTC',time.gmtime())
     lines=['# Результаты исследований LLM → VLM','',f'Обновлено: {now}. Один training seed: 42.','',
+        'GigaChat3.1 — база **10B-A1.8B**: **10.672534 B параметров всего, 1.825174 B активных на токен** (B = 10⁹), без vision encoder, MLP и добавлений R1–R6. Подсчёт по фактически загруженной LLM; размеры каждого обученного варианта приведены в [RESEARCH_METHODS.md](RESEARCH_METHODS.md).','',
         '## Завершённая финальная серия R1/R2/R3','',
         f"Независимую проверку прошли **{final['completed']}/18** конфигураций. Здесь результаты финального SFT с примесью детекции, а не старой отменённой серии.",
         '', 'VQA116 — внутренняя macro-метрика по четырём группам с одним teacher reference. Detection — macro F1@IoU0.5 по положительным запросам test64. Шкала 0–100; это не официальная benchmark accuracy и не COCO AP.', '',

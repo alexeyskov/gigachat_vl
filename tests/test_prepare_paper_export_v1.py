@@ -27,6 +27,20 @@ def test_selection_uses_internal_vqa_only_and_preserves_all_rows():
     assert export.choose_weights(rows, 'metrics') == []
 
 
+def test_derived_checkpoint_uses_bound_namespace_when_legacy_sibling_exists(tmp_path):
+    fingerprint = 'f' * 64
+    legacy = tmp_path / fingerprint
+    derived = tmp_path / 'derived_vision_v1' / fingerprint
+    legacy.mkdir(); derived.mkdir(parents=True)
+    config = {'derived_vision_schema': 'research_derived_vision_local_v1'}
+    assert export.evaluation_cache_namespace(tmp_path, fingerprint, config) == derived
+    with pytest.raises(ValueError, match='Exact cached feature namespace'):
+        export.evaluation_cache_namespace(tmp_path, fingerprint, {})
+    derived.rmdir()
+    with pytest.raises(ValueError, match='Exact derived cached feature namespace'):
+        export.evaluation_cache_namespace(tmp_path, fingerprint, config)
+
+
 def test_archive_roundtrip_native_digest_and_corruption_detection(tmp_path):
     source = tmp_path / 'state.pt'
     source.write_bytes(bytes(range(256)) * 8192)
