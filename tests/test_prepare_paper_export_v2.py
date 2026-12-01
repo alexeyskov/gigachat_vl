@@ -74,6 +74,7 @@ def test_future_study_exports_reports_and_only_verified_final_weights(tmp_path, 
     nested.mkdir(parents=True)
     (nested / 'answers.jsonl').write_text('{"id":1}\n{"id":')
     (nested / 'new_table.tsv').write_text('id\tscore\n1\t1\n')
+    (nested / 'complete.jsonl').write_text('{"id":1}')
     (nested / 'last.pt').write_bytes(b'optimizer')
     pilot = results / 'public_benchmarks_v1/pilot'
     pilot.mkdir(parents=True)
@@ -89,6 +90,7 @@ def test_future_study_exports_reports_and_only_verified_final_weights(tmp_path, 
         export.copy_report_documents(bundle)
         published = bundle / nested.relative_to(tmp_path)
         assert (published/'answers.jsonl').read_text() == '{"id":1}\n'
+        assert (published/'complete.jsonl').read_text() == '{"id":1}'
         assert (published/'new_table.tsv').is_file()
         assert not (published/'last.pt').exists()
         assert not (bundle / pilot.relative_to(tmp_path) / 'predictions.jsonl').exists()

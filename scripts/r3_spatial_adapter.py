@@ -8,6 +8,7 @@ from torch import nn
 from torch.nn import functional as F
 
 from scripts.cache_spatial_grounding import CACHE, feature, pack
+from scripts.prepare_grounded_continuation import DATA
 from scripts.prepare_image_grounding_v1 import atomic, read, sha
 from scripts.r3_bridge_trial import DONOR, DONOR_SHA, OUT, PARENT, ROOT, RUN, STEPS
 from scripts.train_direct_grounding import DirectBridge
@@ -17,7 +18,6 @@ from scripts.train_spatial_grounding import spatial_prefix
 from src.dataset.vision_cache import ensure_disk_space, image_content_hash
 from src.eval.research_benchmark_model_v1 import prepare_interleaved
 from src.model.research_additive_visual_v1 import set_modality_mask
-from scripts.prepare_grounded_continuation import DATA
 
 
 class SpatialCache:
@@ -130,7 +130,7 @@ def differentiable_logits(model, q, rgb, audit=False):
     if image_content_hash(path) != rgb:
         raise ValueError("Training image SHA differs")
     prepared = prepare_interleaved(
-        m, [dict(type="image", value=str(path)), dict(type="text", value=q)], 1
+        m, [{"type": "image", "value": str(path)}, {"type": "text", "value": q}], 1
     )
     mask, valid = prepared["modality_mask"], prepared["attention_mask"]
     indices = torch.where(mask[0])[0]
@@ -217,28 +217,28 @@ def train():
             raise ValueError("Missing gradient in transferred bridge")
         optimizer.step()
         step = i + 1
-        entry = dict(step=step, loss=loss_value, gradient_norm=norm)
+        entry = {"step": step, "loss": loss_value, "gradient_norm": norm}
         if step in (16, 32, 48, 64):
             val = evaluate(model, splits["dev"])
             score = (val["correct"] - val["shuffled"], val["correct"])
             entry["dev"] = {k: v for k, v in val.items() if k != "routes"}
             if best_key is None or score > best_key:
                 best_key = score
-                save(best, dict(protocol=key, delta=module.delta(), step=step))
+                save(best, {"protocol": key, "delta": module.delta(), "step": step})
         history.append(entry)
         if step % 8 == 0:
             save(
                 last,
-                dict(
-                    protocol=key,
-                    delta=module.delta(),
-                    step=step,
-                    history=history,
-                    best_key=best_key,
-                    optimizer=optimizer.state_dict(),
-                ),
+                {
+                    "protocol": key,
+                    "delta": module.delta(),
+                    "step": step,
+                    "history": history,
+                    "best_key": best_key,
+                    "optimizer": optimizer.state_dict(),
+                },
             )
-            atomic(OUT / "training_progress.json", dict(step=step, history=history))
+            atomic(OUT / "training_progress.json", {"step": step, "history": history})
             print(
                 "R3 bridge",
                 step,
@@ -252,17 +252,17 @@ def train():
     digest = sha(best)
     atomic(
         OUT / "training.json",
-        dict(
-            sha256=digest,
-            step=selected["step"],
-            trained_steps=STEPS,
-            parent=PARENT,
-            donor=DONOR_SHA,
-            trainable=sum(p.numel() for p in trainable.values()),
-            parameter_names=list(trainable),
-            native_inference_input_exact=True,
-            history=history,
-        ),
+        {
+            "sha256": digest,
+            "step": selected["step"],
+            "trained_steps": STEPS,
+            "parent": PARENT,
+            "donor": DONOR_SHA,
+            "trainable": sum(p.numel() for p in trainable.values()),
+            "parameter_names": list(trainable),
+            "native_inference_input_exact": True,
+            "history": history,
+        },
     )
 
 
@@ -270,6 +270,7 @@ def train():
 def select_generation():
     """Resolve the best/last shortlist on separate full-answer dev generations."""
     from collections import defaultdict
+
     from scripts.eval_route_refinement import message
     from src.eval.vlm_benchmark_runtime_v1 import check_harness
 
@@ -288,9 +289,11 @@ def select_generation():
         ck = torch.load(file, map_location="cpu", mmap=True, weights_only=True)
         if ck["protocol"] != sha(OUT / "protocol.json"):
             raise ValueError("Wrong dev candidate protocol")
-        candidates[ck["step"]] = dict(
-            protocol=ck["protocol"], step=ck["step"], delta=ck["delta"]
-        )
+        candidates[ck["step"]] = {
+            "protocol": ck["protocol"],
+            "step": ck["step"],
+            "delta": ck["delta"],
+        }
     chosen, summaries = None, []
     split = read(OUT / "splits.json")["dev"]
     for step, ck in sorted(candidates.items()):
@@ -298,15 +301,15 @@ def select_generation():
         batches = defaultdict(list)
         for p in split:
             for i, (q, h, gold) in enumerate(paired_examples(p)):
-                r = dict(
-                    id=p["ids"][i],
-                    pair=p["ids"],
-                    q=q,
-                    image=h,
-                    gold=gold,
-                    path=str(DATA / (h + ".jpg")),
-                    options={chr(65 + j): t for j, t in enumerate(p["options"])},
-                )
+                r = {
+                    "id": p["ids"][i],
+                    "pair": p["ids"],
+                    "q": q,
+                    "image": h,
+                    "gold": gold,
+                    "path": str(DATA / (h + ".jpg")),
+                    "options": {chr(65 + j): t for j, t in enumerate(p["options"])},
+                }
                 batches[
                     prepare_interleaved(model.model, message(r), 64)["prefill_tokens"]
                 ].append(r)
@@ -344,7 +347,9 @@ def select_generation():
         if chosen is None or rank > chosen[0]:
             chosen = (rank, step)
         atomic(OUT / f"dev_step_{step}.json", list(responses.values()))
-        summaries.append(dict(step=step, correct=own, shuffled=other, n=len(responses)))
+        summaries.append(
+            {"step": step, "correct": own, "shuffled": other, "n": len(responses)}
+        )
     step = chosen[1]
     if step != info["step"]:
         save(RUN / "best.pt", candidates[step])
@@ -363,9 +368,10 @@ def select_generation():
     atomic(
         OUT / "weights.json",
         {
-            str((RUN / "best.pt").relative_to(ROOT)): dict(
-                sha256=digest, bytes=(RUN / "best.pt").stat().st_size
-            )
+            str((RUN / "best.pt").relative_to(ROOT)): {
+                "sha256": digest,
+                "bytes": (RUN / "best.pt").stat().st_size,
+            }
         },
     )
     print("Dev selection:", summaries, "selected step", step, flush=True)
@@ -375,6 +381,7 @@ def select_generation():
 def check_donor():
     """Replay the same donor grids through the complete R5 and the transplanted R3."""
     import gc
+
     from scripts.train_spatial_grounding import restore_spatial
 
     split = read(OUT / "splits.json")
@@ -405,14 +412,14 @@ def check_donor():
         )
     atomic(
         OUT / "donor_replay.json",
-        dict(
-            donor=DONOR_SHA,
-            parent=PARENT,
-            rgb=images,
-            shape=list(expected[0].shape),
-            max_abs_error=errors,
-            donor_embedding_rms=donor_rms,
-            r3_embedding_rms=target_rms,
-        ),
+        {
+            "donor": DONOR_SHA,
+            "parent": PARENT,
+            "rgb": images,
+            "shape": list(expected[0].shape),
+            "max_abs_error": errors,
+            "donor_embedding_rms": donor_rms,
+            "r3_embedding_rms": target_rms,
+        },
     )
     print("Exact donor replay", errors, flush=True)

@@ -93,6 +93,9 @@ def render(final,common,state,baseline,r6=None,r6_state=None):
     if (ROOT / 'research_results/continuations/r3_projector_transfer_v1/verification.json').is_file():
         lines += ['## Перенос зрительного адаптера R5 на R3', '',
             'Исходный R3, прямой перенос и короткое дообучение сравнили на одних и тех же изображениях GQA, RealWorldQA и MMStar. [Таблица и парные интервалы](research_results/R3_PROJECTOR_TRANSFER_RESULTS.md) · [Исходные ответы](research_results/continuations/r3_projector_transfer_v1/paired_answers.jsonl).', '']
+    if (ROOT / 'research_results/R3_LONG_GROUNDING_RESULTS.md').is_file():
+        lines += ['## Длительное дообучение зрительного входа R3', '',
+            'Три способа дообучения сравниваются с прямым переносом R5. [Полные результаты](research_results/R3_LONG_GROUNDING_RESULTS.md) · [Журнал и валидация](research_results/continuations/r3_long_grounding_v1/STATUS.md).', '']
     lines += ['## Историческая диагностика на 512 вопросах','',
         'Прежняя первая таблица относилась к отдельному screening-протоколу image/shuffle/blank/text-only. В нём полностью подтверждена только одна строка; остальные ветви были заменены последующими экспериментами. Её пропуски не означали, что текущие 18 моделей не оценены.', '',
         '[Архив прежнего RESEARCH_RESULTS.md](RESEARCH_RESULTS_LEGACY_512.md). Числа VQA116 не подставляются в столбцы старой 512-вопросной диагностики. Условия, модели и метрики разных серий сохраняются отдельно.','']

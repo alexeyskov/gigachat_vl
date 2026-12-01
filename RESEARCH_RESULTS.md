@@ -1,6 +1,6 @@
 # Результаты исследований LLM → VLM
 
-Обновлено: 2026-12-01 01:04:27 UTC. Один training seed: 42.
+Обновлено: 2026-12-01 16:25:57 UTC. Один training seed: 42.
 
 GigaChat3.1 — база **10B-A1.8B**: **10.672534 B параметров всего, 1.825174 B активных на токен** (B = 10⁹), без vision encoder, MLP и добавлений R1–R6. Подсчёт по фактически загруженной LLM; размеры каждого обученного варианта приведены в [RESEARCH_METHODS.md](RESEARCH_METHODS.md).
 
@@ -79,6 +79,14 @@ R4 обучает новый router полностью; R5 сохраняет и
 ## Проверка масок R3 и роутинга R5
 
 На GigaChat3.1 с энкодером Qwen2.5-VL сравнили исходные веса, дообучение с прежним роутингом и новые способы выбора экспертов. Проверили ответы на свой и чужой снимок. [Результаты и интервалы](research_results/ROUTE_REFINEMENT_RESULTS.md) · [CSV по полным ответам](research_results/route_refinement_v1/greedy_summary.csv).
+
+## Перенос зрительного адаптера R5 на R3
+
+Исходный R3, прямой перенос и короткое дообучение сравнили на одних и тех же изображениях GQA, RealWorldQA и MMStar. [Таблица и парные интервалы](research_results/R3_PROJECTOR_TRANSFER_RESULTS.md) · [Исходные ответы](research_results/continuations/r3_projector_transfer_v1/paired_answers.jsonl).
+
+## Длительное дообучение зрительного входа R3
+
+Три способа дообучения сравниваются с прямым переносом R5. [Полные результаты](research_results/R3_LONG_GROUNDING_RESULTS.md) · [Журнал и валидация](research_results/continuations/r3_long_grounding_v1/STATUS.md).
 
 ## Историческая диагностика на 512 вопросах
 

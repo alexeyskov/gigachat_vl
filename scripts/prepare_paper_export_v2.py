@@ -212,16 +212,20 @@ def copy_publication_file(source, target):
             handle.seek(-1, os.SEEK_END)
             if handle.read(1) != b'\n':
                 end = handle.tell()
+                boundary = 0
                 while end:
                     start = max(0, end - 65536)
                     handle.seek(start)
                     pos = handle.read(end - start).rfind(b'\n')
                     if pos >= 0:
-                        handle.truncate(start + pos + 1)
+                        boundary = start + pos + 1
                         break
                     end = start
-                else:
-                    handle.truncate(0)
+                handle.seek(boundary)
+                try:
+                    json.loads(handle.read())
+                except (ValueError, UnicodeDecodeError):
+                    handle.truncate(boundary)
     temp.replace(target)
 
 
@@ -229,7 +233,9 @@ def copy_report_documents(output):
     """Discover report artifacts while excluding raw data and unpublished scratch files."""
     results = ROOT / 'research_results'
     publications = results / 'continuations'
-    documents = set(ROOT.glob('[A-Z]*.md')) - {ROOT/'README.md', ROOT/'AGENTS.md'}
+    project_guides = {'README.md', 'AGENTS.md', 'eval.md', 'chat_inference.md'}
+    documents = {p for ext in ('*.md', '*.csv') for p in ROOT.glob(ext)
+                 if p.name not in project_guides and not p.name.startswith('.')}
     for path in results.rglob('*'):
         if not path.is_file() or path.is_symlink() or any(part.startswith('.') for part in path.relative_to(results).parts):
             continue
@@ -251,6 +257,8 @@ def continuation_weights(output, profile):
         return {}
     weights = {}
     for receipt in sorted((ROOT/'research_results/continuations').glob('*/weights.json')):
+        if receipt.is_symlink() or receipt.parent.is_symlink():
+            raise ValueError('Weight receipts must be regular publication files')
         namespace = ROOT/'runs/research'/receipt.parent.name
         for relative, proof in legacy.read(receipt).items():
             path = ROOT / relative

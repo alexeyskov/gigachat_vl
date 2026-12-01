@@ -32,7 +32,7 @@ def main():
     )
     p.add_argument("--routing-revision", choices=["selected", "parent", "candidate", "control", "content"],
                    help="Select a Giga R3 or spatial R5 routing revision")
-    modes.add_argument("--bridge-revision", choices=["native", "transfer", "trained"],
+    modes.add_argument("--bridge-revision", choices=["native", "transfer", "trained", "long-selected", "long-finalist", "long-runner-up"],
                        help="Use the native R3 visual input or its frozen/trained R5 vision bridge")
     args = p.parse_args()
     if args.bridge_revision and (args.method != "R3" or args.routing_revision):
@@ -48,7 +48,11 @@ def main():
     path = args.image.resolve(strict=True)
     if args.method == "R3":
         from scripts.train_route_refinement import restore_routing
-        if args.bridge_revision:
+        if args.bridge_revision and args.bridge_revision.startswith("long-"):
+            from scripts.train_r3_long_trial import selected_model
+            revision = args.bridge_revision.removeprefix("long-").replace("-", "_")
+            model, selected = selected_model(revision)
+        elif args.bridge_revision:
             from scripts.r3_bridge_trial import restore as restore_bridge
             model, selected = restore_bridge(args.bridge_revision)
         else:
