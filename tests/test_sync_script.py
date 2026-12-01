@@ -379,3 +379,21 @@ def test_existing_external_agent_is_not_modified_or_stopped(remote):
             assert_agent_stopped(agents[0])
         finally:
             outer.terminate();outer.wait(timeout=5)
+
+
+@pytest.mark.parametrize("profile,flag", [("metrics","--metrics-only"),("all-final","--all-final")])
+def test_future_study_jsonl_arrives_before_large_payload(remote, profile, flag):
+    root,destination,env = remote
+    rel = Path('research_results/continuations/future_study/new_split/answer_pairs.jsonl')
+    src = root / profile / rel
+    src.parent.mkdir(parents=True)
+    src.write_text('{"id":1,"score":0}\n')
+    env['SHIM_FAIL_PAYLOAD'] = '23'
+    assert invoke(remote,flag,check=False).returncode == 23
+    assert (destination / rel).read_bytes() == src.read_bytes()
+    timestamp = src.stat().st_mtime_ns
+    src.write_text('{"id":1,"score":1}\n')
+    os.utime(src,ns=(timestamp,timestamp))
+    del env['SHIM_FAIL_PAYLOAD']
+    invoke(remote,flag)
+    assert (destination / rel).read_bytes() == src.read_bytes()

@@ -137,6 +137,141 @@ def copy_public_benchmarks(output):
     return legacy.read(metrics).get('completed_evaluations',0) if metrics.is_file() else 0
 
 
+def copy_spatial_grounding(output, profile):
+    study = ROOT / "research_results/spatial_grounding_v2"
+    files = [ROOT / "R7_PROTOCOL.md", study / "STATUS.md", study / "protocol.json", study / "R5_training_routes.json"]
+    weights = {}
+    for method in ("R2", "R5", "R6"):
+        run = study / method
+        files.extend(run / name for name in ("selection.json", "training.json", "fresh_pairs.json"))
+        files.extend(run.glob("routing_*.json"))
+        for summary in run.glob("public/*/*/summary.json"):
+            files.extend(summary.parent / name for name in ("protocol.json", "predictions.jsonl", "batch_replay.json", "summary.json"))
+        if profile == "all-final" and (run / "selection.json").exists():
+            path = ROOT / "runs/research/spatial_grounding_v2" / method / "best.pt"
+            digest = legacy.read(run / "selection.json")["sha256"]
+            if legacy.sha(path) != digest:
+                raise ValueError("Selected spatial weights changed")
+            relative = str(path.relative_to(ROOT))
+            link_payload(path, output / relative)
+            weights[relative] = dict(sha256=digest, bytes=path.stat().st_size)
+    receipt = study / "report_validation.json"
+    if receipt.exists():
+        report = study.parent / "SPATIAL_GROUNDING_RESULTS.md"
+        proof = legacy.read(receipt)
+        if legacy.sha(report) != proof["report_sha256"] or legacy.sha(study / "summary.csv") != proof["summary_sha256"]:
+            raise ValueError("Spatial grounding report changed")
+        files.extend([receipt, report, study / "summary.csv"])
+    for path in files:
+        if path.is_file():
+            destination = output / path.relative_to(ROOT)
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(path, destination)
+    return weights
+
+
+def copy_route_refinement(output, profile):
+    study = ROOT / "research_results/route_refinement_v1"
+    if not (study / "protocol.json").is_file():
+        return {}
+    files = [p for p in study.rglob("*") if p.is_file() and p.suffix in (".json", ".jsonl", ".csv", ".md")]
+    weights = {}
+    if (study / "validation.json").is_file():
+        report = study.parent / "ROUTE_REFINEMENT_RESULTS.md"
+        receipt = legacy.read(study / "validation.json")
+        if legacy.sha(report) != receipt["report_sha256"] or legacy.sha(study / "summary.csv") != receipt["csv_sha256"]:
+            raise ValueError("Routing report differs from its validation receipt")
+        if legacy.sha(study / "greedy_summary.csv") != receipt["greedy_csv_sha256"]:
+            raise ValueError("Routing generation scores changed")
+        files.append(report)
+    for path in files:
+        destination = output / path.relative_to(ROOT)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(path, destination)
+    if profile == "all-final":
+        for receipt in study.glob("R*/*/completed.json"):
+            info = legacy.read(receipt)
+            if info["arm"] == "parent":
+                continue
+            path = ROOT / "runs/research/route_refinement_v1" / info["method"] / info["arm"] / "best.pt"
+            if legacy.sha(path) != info["sha256"]:
+                raise ValueError("Routing delta differs from its evaluation receipt")
+            relative = str(path.relative_to(ROOT))
+            link_payload(path, output / relative)
+            weights[relative] = dict(sha256=info["sha256"], bytes=path.stat().st_size)
+    return weights
+
+
+def copy_publication_file(source, target):
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temp = target.with_name(target.name + '.tmp')
+    shutil.copy2(source, temp)
+    # An evaluator may be appending its next prediction while we take the snapshot.
+    if source.suffix == '.jsonl' and temp.stat().st_size:
+        with temp.open('rb+') as handle:
+            handle.seek(-1, os.SEEK_END)
+            if handle.read(1) != b'\n':
+                end = handle.tell()
+                while end:
+                    start = max(0, end - 65536)
+                    handle.seek(start)
+                    pos = handle.read(end - start).rfind(b'\n')
+                    if pos >= 0:
+                        handle.truncate(start + pos + 1)
+                        break
+                    end = start
+                else:
+                    handle.truncate(0)
+    temp.replace(target)
+
+
+def copy_report_documents(output):
+    """Discover report artifacts while excluding raw data and unpublished scratch files."""
+    results = ROOT / 'research_results'
+    publications = results / 'continuations'
+    documents = set(ROOT.glob('[A-Z]*.md')) - {ROOT/'README.md', ROOT/'AGENTS.md'}
+    for path in results.rglob('*'):
+        if not path.is_file() or path.is_symlink() or any(part.startswith('.') for part in path.relative_to(results).parts):
+            continue
+        if path.is_relative_to(publications):
+            if path.suffix.lower() in {'.md', '.csv', '.tsv', '.json', '.jsonl', '.yaml', '.yml',
+                                       '.txt', '.svg', '.png', '.pdf', '.parquet'}:
+                documents.add(path)
+        elif (path.suffix in ('.md', '.csv') or
+              (path.relative_to(results).parts[0] != 'public_benchmarks_v1' and
+               path.name.endswith(('predictions.jsonl', 'metrics.json', 'summary.json', 'protocol.json', 'results.json')))):
+            documents.add(path)
+    for source in sorted(documents):
+        if source.is_file() and not source.is_symlink():
+            copy_publication_file(source, output / source.relative_to(ROOT))
+
+
+def continuation_weights(output, profile):
+    if profile != 'all-final':
+        return {}
+    weights = {}
+    for receipt in sorted((ROOT/'research_results/continuations').glob('*/weights.json')):
+        namespace = ROOT/'runs/research'/receipt.parent.name
+        for relative, proof in legacy.read(receipt).items():
+            path = ROOT / relative
+            if (Path(relative).is_absolute() or path.resolve() != path or not path.is_relative_to(namespace)
+                    or path.name not in ('best.pt', 'selected.pt') or not path.is_file()
+                    or path.stat().st_size != proof['bytes'] or legacy.sha(path) != proof['sha256']):
+                raise ValueError('Invalid published weight in ' + str(receipt))
+            target = output / relative
+            if target.exists() and not os.path.samefile(path, target):
+                # A later verified selection may replace the same best.pt, atomically.
+                temporary = target.with_name(target.name + '.tmp')
+                temporary.unlink(missing_ok=True)
+                os.link(path, temporary)
+                temporary.replace(target)
+            else:
+                link_payload(path, target)
+            weights[relative] = proof
+    return weights
+
+
+
 def build(profile):
     legacy.EXPORT_ROOT.mkdir(parents=True,exist_ok=True)
     with (legacy.EXPORT_ROOT/'.prepare.lock').open('a') as lock:
@@ -200,6 +335,10 @@ def build(profile):
                  'BENCHMARK_RESULTS.md','PUBLIC_BENCHMARK_PROTOCOL.md'):
         if (ROOT/name).is_file():shutil.copy2(ROOT/name,output/name)
     public_evaluations=copy_public_benchmarks(output)
+    spatial_weights=copy_spatial_grounding(output,profile)
+    route_weights=copy_route_refinement(output,profile)
+    copy_report_documents(output)
+    published_weights=continuation_weights(output,profile)
     for campaign,_,_,_ in CAMPAIGNS:
         directory=ROOT/'research_results'/campaign
         for name in ('current_metrics.json','current_metrics.md','comparison.csv'):
@@ -266,7 +405,8 @@ VQA116 — внутренняя teacher-reference macro; detection F1 — не C
     manifest=dict(status='ready',version=2,profile=profile,created_UTC=time.strftime('%Y-%m-%d %H:%M:%S UTC',time.gmtime()),
         final_metric_rows=len(rows),selected_weights=selected,download_bytes=payload_bytes,
         grounding_continuation_payloads=repair_weights,
-        direct_grounding_payloads=direct_weights,
+        direct_grounding_payloads=direct_weights,spatial_grounding_payloads=spatial_weights,
+        route_refinement_payloads=route_weights,continuation_payloads=published_weights,
         previous18_weight_bytes=sum(row['checkpoint_bytes'] for row in base_rows) if selected else 0,
         additional_weight_bytes=sum(row['checkpoint_bytes'] for row in extra) if selected else 0,
         original_selected_weight_bytes=sum(row['checkpoint_bytes'] for row in selected),

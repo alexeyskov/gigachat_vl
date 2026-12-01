@@ -63,3 +63,38 @@ def test_public_export_omits_live_journal_pilot_and_feature_cache(tmp_path,monke
     assert (copied/'models/fixture/MMStar/progress.json').is_file()
     assert not (copied/'models/fixture/MMStar/predictions.jsonl').exists()
     assert not (copied/'pilot_batch4_v1').exists()
+
+
+def test_future_study_exports_reports_and_only_verified_final_weights(tmp_path, monkeypatch):
+    import json
+    monkeypatch.setattr(export, 'ROOT', tmp_path)
+    results = tmp_path / 'research_results'
+    study = results / 'continuations/future_study'
+    nested = study / 'new_dataset'
+    nested.mkdir(parents=True)
+    (nested / 'answers.jsonl').write_text('{"id":1}\n{"id":')
+    (nested / 'new_table.tsv').write_text('id\tscore\n1\t1\n')
+    (nested / 'last.pt').write_bytes(b'optimizer')
+    pilot = results / 'public_benchmarks_v1/pilot'
+    pilot.mkdir(parents=True)
+    (pilot / 'predictions.jsonl').write_text('private pilot\n')
+    weight = tmp_path / 'runs/research/future_study/best.pt'
+    weight.parent.mkdir(parents=True)
+    weight.write_bytes(b'final adapter')
+    rel = str(weight.relative_to(tmp_path))
+    proof = {rel: {'bytes': weight.stat().st_size, 'sha256': export.legacy.sha(weight)}}
+    (study / 'weights.json').write_text(json.dumps(proof))
+    for profile in ('metrics','all-final'):
+        bundle = tmp_path/profile
+        export.copy_report_documents(bundle)
+        published = bundle / nested.relative_to(tmp_path)
+        assert (published/'answers.jsonl').read_text() == '{"id":1}\n'
+        assert (published/'new_table.tsv').is_file()
+        assert not (published/'last.pt').exists()
+        assert not (bundle / pilot.relative_to(tmp_path) / 'predictions.jsonl').exists()
+        weights = export.continuation_weights(bundle, profile)
+        assert weights == (proof if profile == 'all-final' else {})
+        assert (bundle / rel).exists() == (profile == 'all-final')
+    weight.write_bytes(b'changed')
+    with pytest.raises(ValueError, match='Invalid published weight'):
+        export.continuation_weights(tmp_path/'all-final','all-final')

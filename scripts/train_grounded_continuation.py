@@ -53,6 +53,8 @@ def paired_examples(pair):
 
 
 class GroundedModel:
+    feature = staticmethod(feature)
+
     def __init__(self, method):
         job = next(j for j in read(OLD / "protocol.json")["models"] if j["method"] == method)
         self.parent = FinalCheckpointVLM(ROOT / job["run"])
@@ -70,6 +72,9 @@ class GroundedModel:
         self.projector.requires_grad_(True)
         before, _ = self.parts("reference")
         self.prefix_ids = self.ids(before)
+        self.refresh_prefix()
+
+    def refresh_prefix(self):
         ids = torch.tensor([self.prefix_ids], device="cuda")
         with torch.no_grad(), torch.autocast("cuda", dtype=torch.bfloat16):
             self.set_mask(
@@ -132,7 +137,7 @@ class GroundedModel:
         concept_counts = []
         with torch.autocast("cuda", dtype=torch.bfloat16):
             if has_image:
-                visual = self.visual(torch.stack([feature(h) for _, h, _ in examples]).cuda())
+                visual = self.visual(torch.stack([self.feature(h) for _, h, _ in examples]).cuda())
             for i, (q, h, answer) in enumerate(examples):
                 suffix = self.suffix(q) if has_image else self.text_suffix(q)
                 concepts = (

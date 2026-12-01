@@ -24,7 +24,12 @@ rsync, а на компьютере сохраняются в исходном �
 Объём пакета выводится перед скачиванием. Исходники переносятся через Git.
 Отдельные benchmark-отчёты и завершённые предсказания также включены.
 Для новых результатов продолжающейся benchmark-серии повторите синхронизацию.
-Markdown-отчёты скачиваются первыми, до весов. BENCHMARK_RESULTS.md проверяется
+Сначала скачиваются отчёты, таблицы и опубликованные результаты новых исследований.
+В research_results/continuations/<серия>/ автоматически попадают вложенные отчёты,
+протоколы, JSON/JSONL, таблицы и рисунки. Финальные веса серии из weights.json
+добавляются в --all-final при проверке SHA-256. В других каталогах research_results
+автоматически подхватываются Markdown, CSV, predictions.jsonl, metrics.json, summary.json,
+protocol.json и results.json, включая имена с префиксом. BENCHMARK_RESULTS.md проверяется
 на сервере и локально; его полный локальный путь выводится после получения.
 
   --dry-run   Показать изменения без скачивания содержимого файлов.
@@ -185,7 +190,7 @@ if (( dry_run )); then rsync_args+=(--dry-run --itemize-changes); fi
 rsync_args+=(-z)
 
 remote_path="/workspace/gigachat_vl/exports/paper_v2/${profile}"
-printf 'Версия sync.sh: 2026-11-30, пакет paper_v2, отчёты скачиваются первыми.\n'
+printf 'Версия sync.sh: 2026-12-01, пакет paper_v2, отчёты скачиваются первыми.\n'
 printf 'Источник: %s:%s\nПрофиль: %s\nКаталог копии: %s\n' "$remote" "$ssh_port" "$profile" "$destination"
 if (( dry_run )); then
     ssh "${ssh_args[@]}" "$remote" "test -s ${remote_path}/manifest.json" || \
@@ -206,14 +211,12 @@ printf '\nСкачивание выбранного пакета результ�
 printf 'Готовые файлы пропускаются; недокачанные части используются повторно.\n'
 transfer_bundle() {
     if [[ "$1" == reports ]]; then
-        rsync "${rsync_args[@]}" --checksum -e "$ssh_transport" \
-            --include='/*.md' --include='/RESEARCH_PARAMETER_COUNTS.json' \
-            --include='/research_results/' --include='/research_results/IMAGE_GROUNDING_RESULTS.md' \
-            --include='/research_results/QWEN_IMAGE_GROUNDING_RESULTS.md' \
-            --include='/research_results/GROUNDING_REPAIR_RESULTS.md' \
-            --include='/research_results/DIRECT_GROUNDING_RESULTS.md' \
-            --include='/research_results/direct_grounding_v1/' \
-            --include='/research_results/direct_grounding_v1/STATUS.md' --exclude='*' \
+        rsync "${rsync_args[@]}" --checksum --prune-empty-dirs -e "$ssh_transport" \
+            --exclude='*.tmp' --include='/research_results/continuations/***' \
+            --include='/*.md' --include='*/' --include='*.md' --include='*.csv' \
+            --include='*predictions.jsonl' --include='*metrics.json' --include='*summary.json' \
+            --include='*protocol.json' --include='*results.json' \
+            --include='/RESEARCH_PARAMETER_COUNTS.json' --exclude='*' \
             "${remote}:${remote_path}/" "$destination/"
         return $?
     fi
@@ -257,6 +260,12 @@ if (( ! dry_run )); then
     [[ -s "$destination/BENCHMARK_RESULTS.md" ]] || \
         fail "BENCHMARK_RESULTS.md не получен: $destination/BENCHMARK_RESULTS.md"
     printf '\nОтчёт сохранён: %s/BENCHMARK_RESULTS.md\n' "$destination"
+    if [[ -d "$destination/research_results/continuations" ]]; then
+        printf 'Новые серии и промежуточные результаты: %s/research_results/continuations/\n' "$destination"
+    fi
+    if [[ -s "$destination/research_results/R3_PROJECTOR_TRANSFER_RESULTS.md" ]]; then
+        printf 'Перенос зрительного адаптера R5 на R3: %s/research_results/R3_PROJECTOR_TRANSFER_RESULTS.md\n' "$destination"
+    fi
     if [[ -s "$destination/research_results/IMAGE_GROUNDING_RESULTS.md" ]]; then
         printf 'Отчёт о соответствии изображения: %s/research_results/IMAGE_GROUNDING_RESULTS.md\n' "$destination"
     fi

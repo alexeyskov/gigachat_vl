@@ -98,7 +98,7 @@ def run(method):
     run_public(model, folder, method, binding)
 
 
-def run_public(model, folder, method, binding, *, direct=False):
+def run_public(model, folder, method, binding, *, direct=False, preprocessing=None, status_callback=None):
     from src.eval.vlm_benchmark_runtime_v1 import check_harness
 
     check_harness()
@@ -129,9 +129,9 @@ def run_public(model, folder, method, binding, *, direct=False):
                     scorer="positive-query F1@IoU0.5"
                     if detection
                     else "pinned VLMEvalKit exact_matching",
-                    preprocessing="66 continuous image tokens; zero image-derived text; frozen Qwen merger"
+                    preprocessing=preprocessing or ("66 continuous image tokens; zero image-derived text; frozen Qwen merger"
                     if direct
-                    else "frozen Qwen spatial merger; 4x4 average; semantic head and centered normalized MLP; suffix attention LoRA",
+                    else "frozen Qwen spatial merger; 4x4 average; semantic head and centered normalized MLP; suffix attention LoRA"),
                 ),
             )
             protocol = sha(directory / "protocol.json")
@@ -238,7 +238,9 @@ def run_public(model, folder, method, binding, *, direct=False):
                 directory / "summary.json",
                 dict(n=len(done), weights=binding, sha256=sha(answers), **metrics),
             )
-            if direct:
+            if status_callback is not None:
+                status_callback()
+            elif direct:
                 from scripts.prepare_direct_grounding import write_status
 
                 write_status()

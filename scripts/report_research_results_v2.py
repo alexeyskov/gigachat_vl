@@ -87,6 +87,12 @@ def render(final,common,state,baseline,r6=None,r6_state=None):
             values.append(metric(row.get('detection_test_F1_IoU50'))+('*' if row.get('detection_test_F1_IoU50') is not None and not row['native_proof_DET'] else ''))
             lines.append(f"| {NAMES[row['model']]} | {VISIONS[row['vision']]} | R6 | "+' | '.join(values)+' |')
         lines += ['', '«—» — оценка ещё не получена; «*» — до независимого proof. [Статус R6](RESEARCH_R6_STATUS.md) · [JSON](research_results/qlora_baseline_v1/current_metrics.json).','']
+    if (ROOT / 'research_results/route_refinement_v1/validation.json').is_file():
+        lines += ['## Проверка масок R3 и роутинга R5', '',
+            'На GigaChat3.1 с энкодером Qwen2.5-VL сравнили исходные веса, дообучение с прежним роутингом и новые способы выбора экспертов. Проверили ответы на свой и чужой снимок. [Результаты и интервалы](research_results/ROUTE_REFINEMENT_RESULTS.md) · [CSV по полным ответам](research_results/route_refinement_v1/greedy_summary.csv).', '']
+    if (ROOT / 'research_results/continuations/r3_projector_transfer_v1/verification.json').is_file():
+        lines += ['## Перенос зрительного адаптера R5 на R3', '',
+            'Исходный R3, прямой перенос и короткое дообучение сравнили на одних и тех же изображениях GQA, RealWorldQA и MMStar. [Таблица и парные интервалы](research_results/R3_PROJECTOR_TRANSFER_RESULTS.md) · [Исходные ответы](research_results/continuations/r3_projector_transfer_v1/paired_answers.jsonl).', '']
     lines += ['## Историческая диагностика на 512 вопросах','',
         'Прежняя первая таблица относилась к отдельному screening-протоколу image/shuffle/blank/text-only. В нём полностью подтверждена только одна строка; остальные ветви были заменены последующими экспериментами. Её пропуски не означали, что текущие 18 моделей не оценены.', '',
         '[Архив прежнего RESEARCH_RESULTS.md](RESEARCH_RESULTS_LEGACY_512.md). Числа VQA116 не подставляются в столбцы старой 512-вопросной диагностики. Условия, модели и метрики разных серий сохраняются отдельно.','']

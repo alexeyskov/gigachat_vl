@@ -1,6 +1,6 @@
 # Результаты исследований LLM → VLM
 
-Обновлено: 2026-11-30 13:19:05 UTC. Один training seed: 42.
+Обновлено: 2026-12-01 01:04:27 UTC. Один training seed: 42.
 
 GigaChat3.1 — база **10B-A1.8B**: **10.672534 B параметров всего, 1.825174 B активных на токен** (B = 10⁹), без vision encoder, MLP и добавлений R1–R6. Подсчёт по фактически загруженной LLM; размеры каждого обученного варианта приведены в [RESEARCH_METHODS.md](RESEARCH_METHODS.md).
 
@@ -75,6 +75,10 @@ R4 обучает новый router полностью; R5 сохраняет и
 | GigaChat3.1 | Qwen2.5-VL | R6 | 23.28 | 25.86 | 26.38 | 0.00 |
 
 «—» — оценка ещё не получена; «*» — до независимого proof. [Статус R6](RESEARCH_R6_STATUS.md) · [JSON](research_results/qlora_baseline_v1/current_metrics.json).
+
+## Проверка масок R3 и роутинга R5
+
+На GigaChat3.1 с энкодером Qwen2.5-VL сравнили исходные веса, дообучение с прежним роутингом и новые способы выбора экспертов. Проверили ответы на свой и чужой снимок. [Результаты и интервалы](research_results/ROUTE_REFINEMENT_RESULTS.md) · [CSV по полным ответам](research_results/route_refinement_v1/greedy_summary.csv).
 
 ## Историческая диагностика на 512 вопросах
 
