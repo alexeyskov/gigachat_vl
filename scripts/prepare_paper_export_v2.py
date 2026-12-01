@@ -237,19 +237,96 @@ def copy_report_documents(output):
     documents = {p for ext in ('*.md', '*.csv') for p in ROOT.glob(ext)
                  if p.name not in project_guides and not p.name.startswith('.')}
     for path in results.rglob('*'):
-        if not path.is_file() or path.is_symlink() or any(part.startswith('.') for part in path.relative_to(results).parts):
+        parts = path.relative_to(results).parts
+        if not path.is_file() or path.is_symlink() or any(part.startswith('.') for part in parts):
             continue
         if path.is_relative_to(publications):
             if path.suffix.lower() in {'.md', '.csv', '.tsv', '.json', '.jsonl', '.yaml', '.yml',
                                        '.txt', '.svg', '.png', '.pdf', '.parquet'}:
                 documents.add(path)
-        elif (path.suffix in ('.md', '.csv') or
-              (path.relative_to(results).parts[0] != 'public_benchmarks_v1' and
-               path.name.endswith(('predictions.jsonl', 'metrics.json', 'summary.json', 'protocol.json', 'results.json')))):
+        elif path.suffix in ('.md', '.csv'):
+            documents.add(path)
+        elif parts[0] == 'public_benchmarks_v1':
+            continue  # copy_public_benchmarks selects completed evaluations.
+        elif path.name.endswith(('predictions.jsonl', 'metrics.json', 'summary.json', 'protocol.json', 'results.json')):
+            documents.add(path)
+        elif path.name in ('report.json', 'report_validation.json', 'best_last_by_arm.json', 'metrics_before_filter.json',
+                           'routed_retirement_completed.json', 'live_status.json'):
+            documents.add(path)
+        elif path.suffix == '.xlsx' and parts[0] in ('image_grounding_v1', 'qwen_image_grounding_v1'):
             documents.add(path)
     for source in sorted(documents):
         if source.is_file() and not source.is_symlink():
             copy_publication_file(source, output / source.relative_to(ROOT))
+
+
+def export_verified_weight(path, digest, output):
+    if path.resolve(strict=True) != path or legacy.sha(path) != digest:
+        raise ValueError('Weight differs from its training receipt: ' + str(path))
+    relative = path.relative_to(ROOT)
+    link_payload(path, output / relative)
+    return str(relative), dict(bytes=path.stat().st_size, sha256=digest)
+
+
+def copy_earlier_runs(output, profile, final_runs):
+    """Include completed stages' saved results, even when their weights were retired."""
+    research = ROOT / 'runs/research'
+    weights = {}
+    for done in sorted(research.rglob('completed.json')):
+        run = done.parent
+        relative = run.relative_to(ROOT)
+        if str(relative) in final_runs or not (run / 'resolved_config.json').is_file():
+            continue
+        if run.parent in (research / 'additive_visual_v1', research / 'fixed_capacity_eval_v5') and run.name.endswith('__SFT'):
+            best = run / 'best/state.pt'
+            proof_file = run / 'native_reload_proof.json'
+            retired = (run / 'checkpoint_pruned.json').is_file() or (run / 'weights_retired.json').is_file()
+            if best.is_file() or (proof_file.is_file() and not retired):
+                checkpoint = best.resolve(strict=True)
+                proof = legacy.read(proof_file)
+                if (checkpoint.parent.parent != run / '.checkpoint_objects'
+                        or checkpoint != (run / 'last/state.pt').resolve(strict=True)
+                        or legacy.read(checkpoint.parent / '.research_checkpoint.json')['owner']
+                        != legacy.read(run / '.checkpoint_manager.json')['owner']
+                        or proof['status'] != 'passed' or proof['mismatches']):
+                    raise ValueError('Invalid final SFT checkpoint: ' + str(run))
+                legacy.copy_metadata(run, output / relative)
+                if profile == 'all-final':
+                    name, receipt = export_verified_weight(checkpoint, proof['checkpoint_sha256'], output)
+                    weights[name] = receipt
+                continue
+        # Retained scores, predictions and configs also cover earlier budget18
+        # experiments and the before-detection stages of R4/R5/R6.
+        files = list(run.glob('*.json')) + list(run.glob('*.jsonl'))
+        for folder in ('selection', 'evaluation'):
+            files.extend((run / folder).rglob('*'))
+        for source in files:
+            if (source.is_file() and not source.is_symlink() and not source.name.startswith('.')
+                    and source.suffix in ('.json', '.jsonl', '.csv', '.md')):
+                copy_publication_file(source, output / source.relative_to(ROOT))
+    return weights
+
+
+def copy_projectors(output, profile):
+    folder = ROOT / 'runs/research/additive_visual_v1/projectors'
+    proof_file = ROOT / 'research_results/storage_retirement_v1/projector_dependencies_after.json'
+    if not folder.exists() and not proof_file.exists():
+        return {}
+    proof = legacy.read(proof_file)
+    if proof['status'] != 'passed':
+        raise ValueError('Missing verified projector dependencies')
+    copy_publication_file(proof_file, output / proof_file.relative_to(ROOT))
+    weights = {}
+    if profile == 'all-final':
+        for pair in proof['pairs']:
+            path = ROOT / pair['artifact']
+            if path.parent != folder or path.suffix != '.pt':
+                raise ValueError('Unexpected projector path: ' + str(path))
+            name, receipt = export_verified_weight(path, pair['artifact_sha256'], output)
+            weights[name] = receipt
+        if set(weights) != {str(path.relative_to(ROOT)) for path in folder.glob('*.pt')}:
+            raise ValueError('Projector files differ from the verified inventory')
+    return weights
 
 
 def continuation_weights(output, profile):
@@ -308,6 +385,13 @@ def build(profile):
             if source.stat().st_size != proof['bytes'] or legacy.sha(source) != proof['sha256']:
                 raise ValueError('Grounding continuation weights differ from report: ' + relative)
             link_payload(source, output / relative)
+        # The published first-stage comparison uses a different selected MLP
+        # for each parent than the final semantic adapter in weights.json.
+        for method in ('R2', 'R5', 'R6'):
+            training = legacy.read(repair_manifest.parent / method / 'training_complete.json')
+            path = ROOT / namespace / method / 'best.pt'
+            relative, proof = export_verified_weight(path, training['best_sha256'], output)
+            repair_weights[relative] = proof
     direct_manifest = output / 'research_results/direct_grounding_v1/weights.json'
     direct_weights = {}
     if profile == 'all-final' and direct_manifest.is_file():
@@ -347,6 +431,8 @@ def build(profile):
     route_weights=copy_route_refinement(output,profile)
     copy_report_documents(output)
     published_weights=continuation_weights(output,profile)
+    earlier_weights = copy_earlier_runs(output, profile, {row['run'] for row in rows})
+    projector_weights = copy_projectors(output, profile)
     for campaign,_,_,_ in CAMPAIGNS:
         directory=ROOT/'research_results'/campaign
         for name in ('current_metrics.json','current_metrics.md','comparison.csv'):
@@ -363,6 +449,8 @@ def build(profile):
         writer=csv.DictWriter(handle,fieldnames=fields,extrasaction='ignore');writer.writeheader();writer.writerows(rows)
     (reports/'comparison_all_final.csv.tmp').replace(reports/'comparison_all_final.csv')
     selected=rows if profile=='all-final' else []
+    weight_files = len(selected) + sum(map(len, (repair_weights, direct_weights, spatial_weights,
+                                                route_weights, published_weights, earlier_weights, projector_weights)))
     campaign_summary=('Включены все30 вариантов:18 R1/R2/R3,6 R4/R5 и6 R6.' if len(rows)==30 else
         'Включены прежние18 вариантов R1/R2/R3 и6 R4/R5; R6 добавляется автоматически, когда вся его серия пройдёт native proofs.')
     repair_note = ''
@@ -370,8 +458,8 @@ def build(profile):
         repair_note = ('\nДообучение GigaChat R2, R5 и R6 описано в research_results/GROUNDING_REPAIR_RESULTS.md. '
                        'Папка research_results/grounded_continuation_v1 содержит ответы и таблицы.')
         if repair_weights:
-            repair_note += (' Три добавки к родительским весам и общая зрительная голова лежат '
-                            'в runs/research/grounded_continuation_v1.\n')
+            repair_note += (' В runs/research/grounded_continuation_v1 лежат выбранные MLP первого этапа, '
+                            'финальные адаптеры R2/R5/R6 и общая зрительная голова.\n')
     if direct_manifest.is_file():
         repair_note += ('\nПроверка адаптера с непрерывным входом описана в '
                         'research_results/DIRECT_GROUNDING_RESULTS.md. '
@@ -380,10 +468,13 @@ def build(profile):
             repair_note += 'Три выбранных адаптера находятся в runs/research/direct_grounding_v1.\n'
     (output/'README.md').write_text(f'''# Итоговый пакет результатов
 
-Вариантов: {len(rows)}; профиль: {profile}; финальных checkpoint: {len(selected)}.
+В основной таблице R1–R6 — {len(rows)} вариантов. Профиль — {profile}. Всего файлов обученных весов в пакете — {weight_files}.
 {campaign_summary}
 {repair_note}
-Один финальный checkpoint на конфигурацию. Полные training datasets, промежуточные веса и исходники не копируются.
+Для основной таблицы сохранён один финальный checkpoint на конфигурацию. Также включены результаты
+завершённых ранних запусков, в том числе запусков, веса которых уже удалены с сервера.
+В полном профиле добавлены финальные SFT-веса additive_visual_v1 и fixed_capacity_eval_v5,
+обученные проекторы и опубликованные адаптеры. Пути, размеры и SHA-256 весов перечислены в manifest.json.
 Базовые HF модели берутся по pinned repo/revision; QLoRA-веса требуют соответствующую frozen LLM. Код берётся через Git.
 Описание R1–R6 и таблицы общих/активных параметров: RESEARCH_METHODS.md.
 Точные целые числа и правило подсчёта: RESEARCH_PARAMETER_COUNTS.json.
@@ -411,10 +502,11 @@ VQA116 — внутренняя teacher-reference macro; detection F1 — не C
     payload_bytes=sum(path.stat().st_size for path in output.rglob('*') if path.is_file() and not path.is_symlink()
                       and path.name not in ('manifest.json','.export_owner.json'))
     manifest=dict(status='ready',version=2,profile=profile,created_UTC=time.strftime('%Y-%m-%d %H:%M:%S UTC',time.gmtime()),
-        final_metric_rows=len(rows),selected_weights=selected,download_bytes=payload_bytes,
+        final_metric_rows=len(rows),selected_weights=selected,weight_files=weight_files,download_bytes=payload_bytes,
         grounding_continuation_payloads=repair_weights,
         direct_grounding_payloads=direct_weights,spatial_grounding_payloads=spatial_weights,
         route_refinement_payloads=route_weights,continuation_payloads=published_weights,
+        earlier_sft_payloads=earlier_weights,projector_payloads=projector_weights,
         previous18_weight_bytes=sum(row['checkpoint_bytes'] for row in base_rows) if selected else 0,
         additional_weight_bytes=sum(row['checkpoint_bytes'] for row in extra) if selected else 0,
         original_selected_weight_bytes=sum(row['checkpoint_bytes'] for row in selected),
@@ -424,7 +516,7 @@ VQA116 — внутренняя teacher-reference macro; detection F1 — не C
         manifest.update(public_benchmark_completed_evaluations=public_evaluations,public_benchmark_total_evaluations=90,
                         public_benchmark_images_and_feature_cache_included=False)
     legacy.atomic(owner,contract);legacy.atomic(output/'manifest.json',manifest)
-    legacy.emit('export_ready',version=2,profile=profile,variants=len(rows),weights=len(selected),
+    legacy.emit('export_ready',version=2,profile=profile,variants=len(rows),weights=weight_files,
                 grounding_continuation_payloads=len(repair_weights),direct_grounding_payloads=len(direct_weights),
                 download_GiB=round(payload_bytes/2**30,3))
     return manifest

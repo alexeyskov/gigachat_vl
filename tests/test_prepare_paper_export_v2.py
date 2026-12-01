@@ -100,3 +100,58 @@ def test_future_study_exports_reports_and_only_verified_final_weights(tmp_path, 
     weight.write_bytes(b'changed')
     with pytest.raises(ValueError, match='Invalid published weight'):
         export.continuation_weights(tmp_path/'all-final','all-final')
+
+
+def test_earlier_runs_keep_scores_and_export_verified_sft_objects(tmp_path, monkeypatch):
+    monkeypatch.setattr(export, 'ROOT', tmp_path)
+    run = tmp_path / 'runs/research/fixed_capacity_eval_v5/arm__P1__SFT'
+    obj = run / '.checkpoint_objects/final'
+    obj.mkdir(parents=True)
+    checkpoint = obj / 'state.pt'
+    checkpoint.write_bytes(b'completed SFT')
+    for role in ('best', 'last'):
+        (run / role).symlink_to(obj.relative_to(run))
+    for path in (run / '.checkpoint_manager.json', obj / '.research_checkpoint.json'):
+        export.legacy.atomic(path, {'owner': 'arm'})
+    export.legacy.atomic(run / 'native_reload_proof.json', {
+        'status': 'passed', 'mismatches': [], 'checkpoint_sha256': export.legacy.sha(checkpoint),
+    })
+    retired = tmp_path / 'runs/research/retired_budget18'
+    for folder in (run, retired):
+        export.legacy.atomic(folder / 'completed.json', {'steps': 1})
+        export.legacy.atomic(folder / 'resolved_config.json', {'stage': 'SFT'})
+        (folder / 'selection').mkdir()
+        (folder / 'selection/best.predictions.jsonl').write_text('{"answer":1}\n')
+    for profile in ('metrics', 'all-final'):
+        bundle = tmp_path / profile
+        weights = export.copy_earlier_runs(bundle, profile, set())
+        for folder in (run, retired):
+            assert (bundle / folder.relative_to(tmp_path) / 'selection/best.predictions.jsonl').is_file()
+        best = bundle / run.relative_to(tmp_path) / 'best/state.pt'
+        if profile == 'all-final':
+            assert best.samefile(checkpoint)
+            assert set(weights) == {str(checkpoint.relative_to(tmp_path))}
+        else:
+            assert not best.exists() and not weights
+    checkpoint.write_bytes(b'changed')
+    with pytest.raises(ValueError, match='training receipt'):
+        export.copy_earlier_runs(tmp_path/'all-final', 'all-final', set())
+
+
+def test_projectors_follow_verified_inventory(tmp_path, monkeypatch):
+    monkeypatch.setattr(export, 'ROOT', tmp_path)
+    path = tmp_path / 'runs/research/additive_visual_v1/projectors/arm.pt'
+    path.parent.mkdir(parents=True)
+    path.write_bytes(b'learned projector')
+    relative = str(path.relative_to(tmp_path))
+    proof = tmp_path / 'research_results/storage_retirement_v1/projector_dependencies_after.json'
+    export.legacy.atomic(proof, {'status': 'passed', 'pairs': [
+        {'artifact': relative, 'artifact_sha256': export.legacy.sha(path)},
+    ]})
+    assert export.copy_projectors(tmp_path/'metrics', 'metrics') == {}
+    assert not (tmp_path/'metrics'/relative).exists()
+    assert set(export.copy_projectors(tmp_path/'all-final', 'all-final')) == {relative}
+    assert (tmp_path/'all-final'/relative).samefile(path)
+    (path.parent/'unverified.pt').write_bytes(b'unlisted')
+    with pytest.raises(ValueError, match='inventory'):
+        export.copy_projectors(tmp_path/'all-final', 'all-final')
